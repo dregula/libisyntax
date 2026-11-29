@@ -1,4 +1,4 @@
-# DpsBulk top-level batch: results (run 2026-11-27 21:51 to 2026-11-28 14:27)
+# DpsBulk top-level batch: results (run 2026-11-27 21:51 to 2026-11-28 14:27; the 17 failures rerun 2026-11-28 evening, see section 7)
 
 Companion to [DpsBulk_Collection_Claude.md](DpsBulk_Collection_Claude.md). Tags: **[verified]** (measured here), **[hypothesis]**, **[open]**. The owner ran `tools/transcode_tests/batch_dpsbulk.sh` (baseline build `build-ssse3`, 16 threads, default options: empty tiles white, label/macro skipped, orientation (0,-1,0,-1,0,0)) on the **top level of `DpsBulk` only**; no subdirectory was entered. Output: `/mnt/d/DpsDICOM/<guid>/<guid>_L<k>.dcm` plus a `DONE` marker. Per-file logs: `c_decoder_output/dpsbulk/logs/<guid>.log`; failures: `logs/failed.tsv`. (`batch.log` is empty because the owner redirected the console elsewhere.)
 
@@ -44,7 +44,16 @@ The 31 subdirectories hold about 18.3 TB (census: 12,673 files, 18.79 TB in tota
 
 ## 6. Open items
 
-1. The 17 failed files: implement and verify the edge fix (section 4), then rerun only those (the script skips finished folders).
+1. ~~The 17 failed files~~ done, see section 7.
 2. Validation of the other 382 outputs (dciodvfy sample, wsidicom, a viewer review of a few slides including one with 11 layers).
 3. Decide the staging and capacity plan before entering any subdirectory (the owner's rule: top level only until told otherwise).
 4. Still open from earlier: white versus black for non-scanned regions, origin clamp (on hold), the Extended Offset Table length convention, label and macro images (skipped).
+
+## 7. Update: the 17 failures rerun with `--edge-fix zero` (2026-11-28 evening) **[verified]**
+
+Fix and trials: [Edge_Fix_Trials_Claude.md](Edge_Fix_Trials_Claude.md) (`zero`, `mirror`, `replicate` gave byte-identical files on two of the failed slides, so `zero` was chosen). The owner approved the rerun; `batch_dpsbulk.sh` now takes `EXTRA_ARGS` (here `--edge-fix zero`), and a rerun skips folders that already have `DONE`.
+
+- **All 17 now have `DONE`: the top level is complete, 400 of 400 `.isyntax` files** (the `.tis` file and the 31 subdirectories remain untouched). No failures, no copy errors, `failed.tsv` empty; the first-run list is kept as `logs/failed_first_run.tsv`.
+- The 17 reruns: 17 transcoder runs, summed wall 1,276 s; layers per slide 8 (1 slide), 9 (3), 10 (8), 11 (5); sampled exactness checks 0 mismatches, 0 bad (the default sampling checks few or no frames, as in section 2). The last file (`fb83a66c…`, 2.7 GB, 195,077 x 100,869 px, 11 layers, 300 s wall) is the only one reported with **missing columns** (the right edge: 2 columns per scale; the other 16 were not inspected by column or row, the trial file `3ef7d5ea…` had missing rows). dciodvfy gives only the known `PHILIPS_DP_1_0` warning; wsidicom lists 7 of the 11 layers (the known origin-spread issue).
+- The edge fix is evidenced by byte-identity of the three fills on two slides with **missing rows**; for missing **columns** I rely on the same argument (the missing coefficients lie beyond the image, in non-existent tiles overwritten white) and did not run the three-fill comparison on `fb83a66c…` **[hypothesis]**.
+- **Final totals for the top level:** 400 slides, 505.7 GB of input, 936 GB of DICOM on D: (1.85 x), 2.8 TB free of 3.9 TB. `_edge_fix_trials/` (1.2 GB) is still on D: for review and is not part of the totals.

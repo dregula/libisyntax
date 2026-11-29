@@ -27,7 +27,7 @@ Code: `src/transcode/strip_transcoder.cpp` (`g_edgefix`, `fetch`, `Planner::touc
 - **[verified] Exactness checks on the fixed run** (zero and mirror, `--verify-every 10`): 25 frames compared against the libisyntax decoder, 0 mismatches; omission audit 2,135 omittable frames, 0 rejected; LP check layer 5 to 6: 0 of 979,587 samples differ.
 - dciodvfy: only the known warning (`PHILIPS_DP_1_0`); wsidicom lists 7 of 9 layers as one pyramid (the known origin-spread issue, clamp on hold).
 
-**Recommendation [hypothesis]:** use `zero` (simplest, decoder-consistent) for the remaining 15 files and the other directories; the evidence above is for the bottom edge of two files only. Not done: rerunning the other 15 failed files; checking a file whose missing columns (right edge) rather than rows are affected.
+**Recommendation [hypothesis]:** use `zero` (simplest, decoder-consistent) for the remaining 15 files and the other directories; the evidence above is for the bottom edge of two files only. **Update 2026-11-28 evening:** the owner approved `zero`; all 17 failed files were rerun with `--edge-fix zero` and completed (see [DpsBulk_Top_Level_Batch_Results_Claude.md](DpsBulk_Top_Level_Batch_Results_Claude.md) section 7). One of them (`fb83a66c…`) has missing columns (right edge) rather than rows; the three-fill comparison was not repeated for columns.
 
 ## 4. Where the files are
 

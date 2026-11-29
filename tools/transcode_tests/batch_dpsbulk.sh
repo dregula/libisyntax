@@ -23,7 +23,7 @@ for i in "${!NAMES[@]}"; do
   if [ -n "$nxt" ]; then prefetch "$nxt" & pf=$!; else pf=; fi
   if [ ! -e "$W/$n" ]; then prefetch "$n"; fi
   mkdir -p "$W/$stem"
-  if "$BIN" "$W/$n" --threads 16 --dicom "$W/$stem" > "$LOGS/$stem.log" 2>&1; then
+  if "$BIN" "$W/$n" --threads 16 ${EXTRA_ARGS:-} --dicom "$W/$stem" > "$LOGS/$stem.log" 2>&1; then
     mkdir -p "$OUT/$stem"
     ok=1
     for f in "$W/$stem"/*.dcm; do cp "$f" "$OUT/$stem/" && [ "$(stat -c %s "$f")" = "$(stat -c %s "$OUT/$stem/$(basename "$f")")" ] || ok=0; done
