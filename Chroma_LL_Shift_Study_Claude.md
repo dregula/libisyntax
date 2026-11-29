@@ -105,3 +105,9 @@ tools/transcode_tests/chroma_ll_study_run.sh ../c_decoder_output/dpsbulk/chroma_
 .venv/bin/python3 -I tools/transcode_tests/chroma_ll_study_analyze.py ../c_decoder_output/dpsbulk/chroma_ll_ten.tsv ../c_decoder_output/chroma_ll_study/results.csv 3   # stage 2 (about 3 min)
 .venv/bin/python3 -I tools/transcode_tests/chroma_ll_study_report.py                                                       # stage 3
 ```
+
+## 7. Owner's visual check and decision status (2026-11-28, evening)
+
+The owner compared one `base/` against `shift/` output in QuPath (slide `0a7e4abb…`, the largest of the ten, an **immunoperoxidase slide with mostly DAB-type, light blue-purple background**, not H&E) and reports that **the difference is subtle, if even detectable**. This fits the measured mean dE76 of about 3 before the shift (just above the usual just-noticeable 2.3) and 0.8 after it, and it means the one slide viewed says little about stains with stronger chroma.
+
+**Decision: open.** `--chroma-ll-shift` stays off (default 0,0) and no output on D: is regenerated. Before deciding, the owner wants to look at **other base/shift comparisons**, ideally slides with different stains (H&E, strong eosin/hematoxylin, other IHC chromogens) in QuPath and, if possible, side by side with SlideScape. The paired files are ready in `c_decoder_output/chroma_ll_study/<guid>/{base,shift}` (ten slides, 32 GB; `0a7e4abb…` is the one already viewed; `35112618…` and `7438041f…` are the smallest). Measured numbers to keep in mind when judging: layer-0 tissue dE 3.0 -> 0.8, layers >= 2 about 1.1 with (+5, +3); per-layer constants (5,3), (6,3), (6,4) would be better but are not implemented; all ten slides came from one scanner and software version.
