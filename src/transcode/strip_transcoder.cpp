@@ -39,6 +39,7 @@
 
 typedef int32_t i32; typedef int16_t i16; typedef int64_t i64; typedef uint64_t u64;
 [[noreturn]] static void die(const char* m, long a = 0, long b = 0, long c = 0) { fprintf(stderr, "FATAL: %s (%ld %ld %ld)\n", m, a, b, c); fflush(stderr); abort(); }
+static int g_edgefix = 0;                                   // coefficients beyond the stored tile grid (padded size ends exactly at a tile edge): 0 = refuse the file (default), 1 zero, 2 mirror, 3 replicate, 4 poison (test only: constant 1000, shows whether any output depends on the missing coefficients)  (--edge-fix)
 static int g_empty = 255;                                   // grey level of empty (non-scanned / non-existent) regions: 255 white (default, as SlideScape), 0 black (--empty-tile-colour black); Y = g_empty, Co = Cg = 0
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -140,6 +141,14 @@ static Mat fetch(const Window& w, int c, int kind, int band, int s, int r0, int 
         int ya = std::max(r0, by * 128), yb = std::min(r1, by * 128 + 128), xa = std::max(c0, bx * 128), xb = std::min(c1, bx * 128 + 128);
         for (int y = ya; y < yb; y++) for (int x = xa; x < xb; x++) o.at(y - r0, x - c0) = d[(y - by * 128) * 128 + (x - bx * 128)];
     }
+    const int GR = w.g->nbr[s] * 128, GC = w.g->nbc[s] * 128;                   // stored grid; indices beyond it do not exist in the file
+    if (g_edgefix >= 2 && (r1 > GR || c1 > GC)) {   // modes 2, 3, 4                              // 2 = mirror about the grid edge (m -> 2G-1-m), 3 = replicate the last stored coefficient (m -> G-1); 1 = zero (nothing to do)
+        auto src = [&](int m, int G) { return m < G ? m : (g_edgefix == 2 ? std::max(0, 2 * G - 1 - m) : G - 1); };
+        for (int y = r0; y < r1; y++) for (int x = c0; x < c1; x++) if (y >= GR || x >= GC) {
+            if (g_edgefix == 4) { o.at(y - r0, x - c0) = 1000; continue; }
+            int sy = src(y, GR), sx = src(x, GC); const Blk* b = w.find(s, kind, sx / 128, sy / 128);
+            o.at(y - r0, x - c0) = b ? b->d[(size_t)(kind ? c * 3 + band : c) * 16384 + (sy % 128) * 128 + (sx % 128)] : 0; }
+    }
     return o;
 }
 
@@ -150,7 +159,9 @@ struct Plan {
 };
 struct Planner {
     const Geo& g; Plan& p; Planner(const Geo& g_, Plan& p_) : g(g_), p(p_) {}
-    void touch(int s, int kind, int r0, int r1, int c0, int c1) { for (int by = r0 / 128; by <= (r1 - 1) / 128; by++) for (int bx = c0 / 128; bx <= (c1 - 1) / 128; bx++) p.blocks.insert(bkey(s, kind, bx, by)); }
+    void touch(int s, int kind, int r0, int r1, int c0, int c1) {
+        if (g_edgefix >= 2 && g_edgefix <= 3) { int GR = g.nbr[s] * 128, GC = g.nbc[s] * 128; if (r1 > GR) r0 = std::min(r0, GR - 2); if (c1 > GC) c0 = std::min(c0, GC - 2); }   // mirror / replicate read the last stored coefficients
+        for (int by = r0 / 128; by <= (r1 - 1) / 128; by++) for (int bx = c0 / 128; bx <= (c1 - 1) / 128; bx++) p.blocks.insert(bkey(s, kind, bx, by)); }
     void cur_region(int s, int r0, int r1, int c0, int c1) {
         if (!(0 <= r0 && r0 < r1 && r1 <= g.R(s) && 0 <= c0 && c0 < c1 && c1 <= g.C(s))) die("planner: cur_region outside", s, r0, c0);
         if (s == g.top) { touch(s, 0, r0, r1, c0, c1); p.llrects.push_back({s, r0, r1, c0, c1, 0}); return; }
@@ -341,7 +352,7 @@ struct Opt {
 struct Stat { std::atomic<long> const_omit{0}, white{0}, masked{0}, frames{0}, interior{0}, edge{0}, fast{0}, omitted{0}, prefilter_pass{0}, encoded{0}, verified{0}, verify_bad{0}, rt_checked{0}, rt_bad{0}, audit_false_reject{0}, audit_omit{0}, fast_verified{0}, fast_bad{0}; std::atomic<long> bytes{0};
     std::atomic<long> t_plan_ns{0}, t_decode_ns{0}, t_build_ns{0}, t_pixel_ns{0}, t_omit_ns{0}, t_encode_ns{0}, t_verify_ns{0}, t_fast_ns{0}; std::atomic<int> max_audit_abs[3] = {{0}, {0}, {0}}; };
 static void usage() { fprintf(stderr, "usage: isyntax_strip_transcode FILE [--layers a-b] [--threads N] [--colour floor|trunc] [--omit S] [--no-fastpath] [--no-encode] [--verify-every K] [--roundtrip] [--audit]\n"
-    "         [--csv out.csv] [--dump k ty tx dir] [--prefilter T] [--max-rows N]\n         [--empty-tile-colour white|black] [--dicom OUTDIR] [--icc file.icc] [--orientation a,b,c,d,e,f]   (DICOM: one file per layer, omitted glass frames as constant-colour frames)\n"); exit(2); }
+    "         [--csv out.csv] [--dump k ty tx dir] [--prefilter T] [--max-rows N]\n         [--empty-tile-colour white|black] [--edge-fix zero|mirror|replicate] [--dicom OUTDIR] [--icc file.icc] [--orientation a,b,c,d,e,f]   (DICOM: one file per layer, omitted glass frames as constant-colour frames)\n"); exit(2); }
 struct FrameRec { int k, ty, tx, i0y, i0x; char kind, path; int omitted; long bytes; long oob; std::shared_ptr<std::vector<uint8_t>> cs; };
 
 int main(int argc, char** argv) {
@@ -354,7 +365,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-fastpath") o.fastpath = false; else if (a == "--no-encode") o.encode = false; else if (a == "--verify-every") o.verify_every = atoi(nx());
         else if (a == "--roundtrip") o.roundtrip = true; else if (a == "--audit") o.audit = true; else if (a == "--oob") o.oob = true; else if (a == "--csv") o.csv = nx(); else if (a == "--prefilter") o.prefilter = atoi(nx());
         else if (a == "--max-rows") o.max_rows = atoi(nx());
-        else if (a == "--empty-tile-colour") { std::string v = nx(); if (v == "white") g_empty = 255; else if (v == "black") g_empty = 0; else usage(); } else if (a == "--origin-clamp-um") o.clamp_um = atof(nx()); else if (a == "--dicom") o.dicom_dir = nx(); else if (a == "--icc") o.icc = nx();
+        else if (a == "--edge-fix") { std::string v = nx(); if (v == "zero") g_edgefix = 1; else if (v == "mirror") g_edgefix = 2; else if (v == "replicate") g_edgefix = 3; else if (v == "poison") g_edgefix = 4; else usage(); } else if (a == "--empty-tile-colour") { std::string v = nx(); if (v == "white") g_empty = 255; else if (v == "black") g_empty = 0; else usage(); } else if (a == "--origin-clamp-um") o.clamp_um = atof(nx()); else if (a == "--dicom") o.dicom_dir = nx(); else if (a == "--icc") o.icc = nx();
         else if (a == "--orientation") { if (sscanf(nx(), "%lf,%lf,%lf,%lf,%lf,%lf", o.orient, o.orient + 1, o.orient + 2, o.orient + 3, o.orient + 4, o.orient + 5) != 6) usage(); }
         else if (a == "--dump") { int k = atoi(nx()), ty = atoi(nx()), tx = atoi(nx()); o.dumpdir = nx(); o.dumps.push_back({k, ty, tx}); }
         else usage();
@@ -367,7 +378,10 @@ int main(int argc, char** argv) {
     for (int s = 0; s < g.L; s++) { const isyntax_level_t* lv = libisyntax_image_get_level(wsi, s); g.limR.push_back(need(g.Hp, s)); g.limC.push_back(need(g.Wp, s)); g.nbr.push_back(libisyntax_level_get_height_in_tiles(lv)); g.nbc.push_back(libisyntax_level_get_width_in_tiles(lv)); }
     int Wv = (int)(g.Wp - 2 * g.pad), Hv = (int)(g.Hp - 2 * g.pad);
     printf("file %s: %d levels, padded %lldx%lld, valid %dx%d (%.0f Mpx); F=%d D=%d h=%d colour=%s omit S=%d (layers 0..%d) fastpath=%d threads=%d\n", o.file.c_str(), g.L, (long long)g.Wp, (long long)g.Hp, Wv, Hv, (double)Wv * Hv / 1e6, o.F, o.D, o.h, o.trunc_ ? "trunc" : "floor", o.S, o.omit_layers - 1, o.fastpath, o.threads);
-    for (int s = 0; s < g.L; s++) if (g.limR[s] > g.nbr[s] * 128 || g.limC[s] > g.nbc[s] * 128) die("tile grid smaller than the coefficient array", s);
+    { int nshort = 0; for (int s = 0; s < g.L; s++) if (g.limR[s] > g.nbr[s] * 128 || g.limC[s] > g.nbc[s] * 128) {
+            if (!g_edgefix) die("tile grid smaller than the coefficient array (use --edge-fix zero|mirror|replicate)", s);
+            printf("scale %d: coefficient array %d x %d, stored grid %d x %d: the missing %d row(s) / %d column(s) are filled by --edge-fix %s\n", s, g.limR[s], g.limC[s], g.nbr[s] * 128, g.nbc[s] * 128, std::max(0, g.limR[s] - g.nbr[s] * 128), std::max(0, g.limC[s] - g.nbc[s] * 128), g_edgefix == 1 ? "zero" : g_edgefix == 2 ? "mirror" : g_edgefix == 3 ? "replicate" : "poison"); nshort++; }
+      if (nshort) fflush(stdout); }
     std::vector<std::vector<uint8_t>> EX(g.L);
     for (int s = 0; s < g.L; s++) { EX[s].assign((size_t)g.nbr[s] * g.nbc[s], 0); for (int ty = 0; ty < g.nbr[s]; ty++) for (int tx = 0; tx < g.nbc[s]; tx++) EX[s][(size_t)ty * g.nbc[s] + tx] = libisyntax_tile_exists(is, s, tx, ty) ? 1 : 0; }
     auto tile_exists = [&](int s, i64 ty, i64 tx) { return !(ty < 0 || tx < 0 || ty >= g.nbr[s] || tx >= g.nbc[s]) && EX[s][(size_t)ty * g.nbc[s] + tx] != 0; };
