@@ -40,6 +40,7 @@
 typedef int32_t i32; typedef int16_t i16; typedef int64_t i64; typedef uint64_t u64;
 [[noreturn]] static void die(const char* m, long a = 0, long b = 0, long c = 0) { fprintf(stderr, "FATAL: %s (%ld %ld %ld)\n", m, a, b, c); fflush(stderr); abort(); }
 static int g_edgefix = 0;                                   // coefficients beyond the stored tile grid (padded size ends exactly at a tile edge): 0 = refuse the file (default), 1 zero, 2 mirror, 3 replicate, 4 poison (test only: constant 1000, shows whether any output depends on the missing coefficients)  (--edge-fix)
+static int g_kb = 0, g_kr = 0;                              // --chroma-ll-shift kb,kr: integers added to the LL band of Cb and Cr of every coded frame (compensates the wavelet-domain rounding bias; see Color_Conversion_Claude.md C5)
 static int g_empty = 255;                                   // grey level of empty (non-scanned / non-existent) regions: 255 white (default, as SlideScape), 0 black (--empty-tile-colour black); Y = g_empty, Co = Cg = 0
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -272,7 +273,7 @@ static Pyr const_pyramid(int F, int D, i32 v) { Pyr p; for (int j = 0; j < D; j+
 static inline i32 qhalf(i32 x, bool trunc_) { return trunc_ ? (x >= 0 ? x >> 1 : -((-x) >> 1)) : (x >> 1); }
 static void colour_convert(Pyr& Y, Pyr& Co, Pyr& Cg, bool trunc_) {
     auto cv = [&](Mat& a, Mat& b, Mat& c3) { for (size_t i = 0; i < a.v.size(); i++) { i32 co = b.v[i], cg = c3.v[i]; i32 cb = -qhalf(co, trunc_) - cg; b.v[i] = cb; c3.v[i] = cb + co; } };
-    cv(Y.LL, Co.LL, Cg.LL); for (size_t j = 0; j < Y.lv.size(); j++) for (int t = 0; t < 3; t++) cv(Y.lv[j][t], Co.lv[j][t], Cg.lv[j][t]);
+    cv(Y.LL, Co.LL, Cg.LL); if (g_kb || g_kr) { for (auto& v : Co.LL.v) v += g_kb; for (auto& v : Cg.LL.v) v += g_kr; } for (size_t j = 0; j < Y.lv.size(); j++) for (int t = 0; t < 3; t++) cv(Y.lv[j][t], Co.lv[j][t], Cg.lv[j][t]);
     for (auto& v : Y.LL.v) v -= 128;                                       // DC level shift on LL of Y' only (see Pipeline_Plan_v2 2.1)
 }
 static void mallat(const Pyr& p, int F, int D, i32* A) {                  // OpenJPEG layout, row stride F
@@ -352,7 +353,7 @@ struct Opt {
 struct Stat { std::atomic<long> const_omit{0}, white{0}, masked{0}, frames{0}, interior{0}, edge{0}, fast{0}, omitted{0}, prefilter_pass{0}, encoded{0}, verified{0}, verify_bad{0}, rt_checked{0}, rt_bad{0}, audit_false_reject{0}, audit_omit{0}, fast_verified{0}, fast_bad{0}; std::atomic<long> bytes{0};
     std::atomic<long> t_plan_ns{0}, t_decode_ns{0}, t_build_ns{0}, t_pixel_ns{0}, t_omit_ns{0}, t_encode_ns{0}, t_verify_ns{0}, t_fast_ns{0}; std::atomic<int> max_audit_abs[3] = {{0}, {0}, {0}}; };
 static void usage() { fprintf(stderr, "usage: isyntax_strip_transcode FILE [--layers a-b] [--threads N] [--colour floor|trunc] [--omit S] [--no-fastpath] [--no-encode] [--verify-every K] [--roundtrip] [--audit]\n"
-    "         [--csv out.csv] [--dump k ty tx dir] [--prefilter T] [--max-rows N]\n         [--empty-tile-colour white|black] [--edge-fix zero|mirror|replicate] [--dicom OUTDIR] [--icc file.icc] [--orientation a,b,c,d,e,f]   (DICOM: one file per layer, omitted glass frames as constant-colour frames)\n"); exit(2); }
+    "         [--csv out.csv] [--dump k ty tx dir] [--prefilter T] [--max-rows N]\n         [--empty-tile-colour white|black] [--edge-fix zero|mirror|replicate] [--chroma-ll-shift kb,kr] [--dicom OUTDIR] [--icc file.icc] [--orientation a,b,c,d,e,f]   (DICOM: one file per layer, omitted glass frames as constant-colour frames)\n"); exit(2); }
 struct FrameRec { int k, ty, tx, i0y, i0x; char kind, path; int omitted; long bytes; long oob; std::shared_ptr<std::vector<uint8_t>> cs; };
 
 int main(int argc, char** argv) {
@@ -365,7 +366,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-fastpath") o.fastpath = false; else if (a == "--no-encode") o.encode = false; else if (a == "--verify-every") o.verify_every = atoi(nx());
         else if (a == "--roundtrip") o.roundtrip = true; else if (a == "--audit") o.audit = true; else if (a == "--oob") o.oob = true; else if (a == "--csv") o.csv = nx(); else if (a == "--prefilter") o.prefilter = atoi(nx());
         else if (a == "--max-rows") o.max_rows = atoi(nx());
-        else if (a == "--edge-fix") { std::string v = nx(); if (v == "zero") g_edgefix = 1; else if (v == "mirror") g_edgefix = 2; else if (v == "replicate") g_edgefix = 3; else if (v == "poison") g_edgefix = 4; else usage(); } else if (a == "--empty-tile-colour") { std::string v = nx(); if (v == "white") g_empty = 255; else if (v == "black") g_empty = 0; else usage(); } else if (a == "--origin-clamp-um") o.clamp_um = atof(nx()); else if (a == "--dicom") o.dicom_dir = nx(); else if (a == "--icc") o.icc = nx();
+        else if (a == "--edge-fix") { std::string v = nx(); if (v == "zero") g_edgefix = 1; else if (v == "mirror") g_edgefix = 2; else if (v == "replicate") g_edgefix = 3; else if (v == "poison") g_edgefix = 4; else usage(); } else if (a == "--chroma-ll-shift") { if (sscanf(nx(), "%d,%d", &g_kb, &g_kr) != 2) usage(); } else if (a == "--empty-tile-colour") { std::string v = nx(); if (v == "white") g_empty = 255; else if (v == "black") g_empty = 0; else usage(); } else if (a == "--origin-clamp-um") o.clamp_um = atof(nx()); else if (a == "--dicom") o.dicom_dir = nx(); else if (a == "--icc") o.icc = nx();
         else if (a == "--orientation") { if (sscanf(nx(), "%lf,%lf,%lf,%lf,%lf,%lf", o.orient, o.orient + 1, o.orient + 2, o.orient + 3, o.orient + 4, o.orient + 5) != 6) usage(); }
         else if (a == "--dump") { int k = atoi(nx()), ty = atoi(nx()), tx = atoi(nx()); o.dumpdir = nx(); o.dumps.push_back({k, ty, tx}); }
         else usage();
