@@ -73,7 +73,7 @@ cmake -B cmake-build -DCMAKE_BUILD_TYPE=Release && cmake --build cmake-build
 # Debug + sanitizers: -DCMAKE_BUILD_TYPE=Debug -DENABLE_MEMORY_CHECK=ON
 ```
 
-Targets: `libisyntax` (shared lib), `isyntax_example` (tile/region dump, PNG), `isyntax-to-tiff` (needs libtiff), `isyntax-dirwalk`, `thread_test`.
+Targets: `libisyntax` (shared lib), `isyntax_example` (tile/region dump, PNG), `isyntax_coefficients` (fork addition, stored coefficients; built by both CMake and Meson), `isyntax-to-tiff` (needs libtiff), `isyntax-dirwalk`, `thread_test`. The C++ transcoder `isyntax_strip_transcode` is not a Meson/CMake target: it is built by `tools/transcode_tests/build_strip_transcoder.sh` (see the Source map).
 
 Notes:
 - **The two build systems select different code paths (measured, see Example_iSyntax_File_Claude.md §9.1 and `builddir/compile_commands.json`).** CMake adds `-march=native`, so on this machine (ssse3 + avx2) `__SSSE3__` is defined and the YCoCg->RGB conversion runs the **SIMD floor (`>>1`)** path. The Meson build adds **no `-march` flag on x86** (only on Apple Silicon): the existing `builddir/` was compiled with plain `-O3`, only `__SSE2__` is defined, and the conversion runs the **scalar truncating (`/2`)** path. The wavelet lifting is integer and bit-exact in every variant, but the two colour paths give different RGB for about 64% of the pixels of the real file (R and B by up to 2 levels, G by up to 1). **Always record which build produced a decoder output.** To get the SIMD path from Meson use `meson setup build-ssse3 -Dc_args=-mssse3`.
@@ -251,6 +251,7 @@ Goal: transcode v1 iSyntax to DICOM WSI (YBR_RCT, JPEG 2000 lossless 5/3, sparse
 - [Edge_Fix_Trials_Claude.md](Edge_Fix_Trials_Claude.md): `--edge-fix zero|mirror|replicate` for padded sizes that end at a tile edge (identical output), trial files and how to view them.
 - [Chroma_LL_Shift_Study_Claude.md](Chroma_LL_Shift_Study_Claude.md): the `--chroma-ll-shift` option on ten production slides (chroma error, file size, time; the bias depends on the layer).
 - [SIMD_and_Cloud_Estimates_Claude.md](SIMD_and_Cloud_Estimates_Claude.md): CPU time breakdown, the AVX2/AVX-512 recompile test (no gain), guessed SIMD/SVE2 speed-ups and the AWS c7a cost per slide.
+- [Local_Hardware_Plan_Claude.md](Local_Hardware_Plan_Claude.md): hardware, cost and VNA/C-STORE plan for transcoding 1.7 million files in 30 days on local servers (Isilon input, staged output); all estimates, no measurements.
 - [Multi_File_Strip_Analysis_Claude.md](Multi_File_Strip_Analysis_Claude.md): the strip-wise (bounded-memory) reconstruction, verified bit-exact on `1.isyntax`, and its results on six v1 files up to 12.8 Gpx (memory trend 1.8 to 3.4 GB versus 16.9 GB for the whole-image script on the smallest file), the quantizer/deadzone check on all six, per-slide colour-rounding findings, a Python-port fix (zero-run symbol absent from the Huffman tree) and the single-core OpenJPEG Tier-1 timing.
 - [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md): analysis of the one real file: byte layout and chunk order, bitplane statistics, the Quantizer/Deadzone check on every codeblock, and an independent full-image reconstruction (clean, no tile seams).
 - [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md): analysis of the six sample headers, including quantizer/deadzone evidence.
