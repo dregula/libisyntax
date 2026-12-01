@@ -42,3 +42,19 @@ Baselines are from Iteration 8h in [iSyntax_to_DICOM_WSI_Transcoding_Claude.md](
 ## Next step proposed (not started)
 
 Cheap measurement before committing: take a few tile sets from `$SOURCEROOT/transcoding_review/` (dense tissue, sparse chroma, glass), encode reversibly with `ojph_compress` and with OpenJPEG, and compare bytes and time. This needs no pipeline changes and would replace the ranges above with measured ratios. Then: check decoder support in the target viewers, then decide on the OpenJPH coefficient-input patch.
+
+## Kakadu with wavelet-domain input (2026-12-01; not tested, from memory of the API)
+
+**Status: SUSPENDED until the Kakadu demonstration SDK (linux-64bit) is installed in the owner's WSL environment (requested 2026-12-01).** Nothing below has been run.
+
+**Idea (hypothesis).** Kakadu's `kdu_analysis` runs the forward DWT and feeds each subband's lines to a per-subband `kdu_encoder`, which is the public block coder (Tier-1 + Tier-2). So our stored 5/3 coefficients could be pushed straight into those encoders: open a `kdu_codestream` for encoding, walk tile → component → resolution → `access_subband()`, build a `kdu_encoder` per subband, call `push_line()`. Settings: `Cmodes=HT` (or `HTONLY`), `Creversible=yes`. This would replace the OpenJPEG coefficient-input patch with a supported API, no Kakadu patching.
+
+**To verify with the SDK**
+1. **MCT flag:** DICOM `.201` with YBR_RCT needs the MCT flag in the codestream, but our colour conversion is already done in the wavelet domain. Set the parameter (`Cycc` or similar), skip `kdu_multi_analysis`, and check how Kakadu derives the extra chroma bit of range.
+2. **Subband ranges:** the reversible exponents and guard bits written to QCD must match the magnitude bit-depth of our coefficients; compare the headers with the OpenJPEG output.
+3. **Line buffer width:** our coefficients are `i16`; check the 16-bit reversible path (`KDU_LINE_BUF16`) and possible overflow in the chroma bands.
+4. **Frame-border halo:** unchanged (the strip transcoder recomputes the ring; Kakadu only receives the final subband lines).
+
+**Licence:** Kakadu is commercial; about 1.7 M files need a proper licence, and the demo SDK is for evaluation only. OpenJPH remains the open alternative but needs its own coefficient-input patch.
+
+**Planned first test once the SDK is installed:** a small program that takes one 256-px frame's coefficients from the strip transcoder, encodes with `Cmodes=HT`, and decodes with `kdu_expand` and OpenJPH; then record bytes and time against OpenJPEG (this also gives the real ratios the estimate above lacks).
