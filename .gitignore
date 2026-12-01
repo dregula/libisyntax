@@ -5,6 +5,8 @@ release/
 build/
 builddir/
 reconfigure/
+.bashrc
+.gitconfig
 *.exe
 *.dll
 *.app/*
