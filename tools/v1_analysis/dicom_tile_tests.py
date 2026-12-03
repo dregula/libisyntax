@@ -2,7 +2,7 @@
 # independence, seamless stitching, sparse (blank) tile classification, for frame sizes 256, 512 and 1024.
 # Read-only on the input; needs numpy (repo .venv) and ~14 GB RAM (all three channels are decoded for ground truth).
 #   python3 -I dicom_tile_tests.py <file.isyntax> <blocks.csv> [D=5] [sizes=256,512,1024]
-# Conventions (see iSyntax_to_DICOM_WSI_Transcoding_Claude.md):
+# Conventions (see docs/iSyntax_to_DICOM_WSI_Transcoding_Claude.md):
 #  * DICOM layer k = pixel plane out_k of the iSyntax decoder; sample i sits at padded level-0 position 2^k (i+3) - 2.
 #  * Absolute position = ox + that (header origin, units of 0.25 um = DIMENSION_SCALE_FACTOR). Pixel spacing of layer k = 0.25 um * 2^k.
 #  * Tile origin i0 = i_base + n*F with (i_base + 3) % 2^D == 0 so that every frame sits on the JPEG 2000 grid.

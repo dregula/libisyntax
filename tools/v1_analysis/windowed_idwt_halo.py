@@ -2,7 +2,7 @@
 # Read-only on the input file; writes nothing. Needs numpy (repo .venv). usage:
 #   python3 -I windowed_idwt_halo.py <file.isyntax> <blocks.csv>        (blocks.csv from parse_v1.py)
 #
-# What it shows (see iSyntax_to_DICOM_WSI_Transcoding_Claude.md):
+# What it shows (see docs/iSyntax_to_DICOM_WSI_Transcoding_Claude.md):
 #  * DICOM-WSI layer k (a separate SOP Instance) is the pixel plane the iSyntax decoder produces at scale k ("out_k").
 #    Each of its frames is an independent JPEG 2000 codestream (D decomposition levels, mirror extension at the frame
 #    edges), so the frame must carry its own LL_D band. Nothing refers to another layer.

@@ -652,7 +652,7 @@ static bool isyntax_parse_scannedimage_child_node(isyntax_t* isyntax, u32 group,
 				//   and every nonzero value has abs(c) >= deadzone.
 				//   Mapping: PerColor[0] = Y, PerColor[1] = Co and Cg; PerLevel[0] = level 0 = scale 0 (finest). Philips "Quality=2"
 				//   ("Q2") gives Y (Q,DZ) = (1,2) then (0,0); Co/Cg = (4,16), (2,8), (0,0); the sample headers carry exactly this.
-				//   Verified on the real file for all 17626 non-empty codeblocks (see Example_iSyntax_File_Claude.md section 3).
+				//   Verified on the real file for all 17626 non-empty codeblocks (see docs/Example_iSyntax_File_Claude.md section 3).
 				case 0x1019: /*DP_WAVELET_QUANTIZER_SETTINGS_PER_COLOR*/    {} break;
 				case 0x101A: /*DP_WAVELET_QUANTIZER_SETTINGS_PER_LEVEL*/    {} break;
 				case 0x101B: /*DP_WAVELET_QUANTIZER*/                       {} break;
@@ -1904,7 +1904,7 @@ static void convert_ycocg_to_rgba_block(icoeff_t* Y, icoeff_t* Co, icoeff_t* Cg,
 //   - The buffer includes margins from neighbouring tiles; samples near the buffer edges are contaminated by the
 //     symmetric extension of the lifting routines and are discarded by the caller (ISYNTAX_IDWT_FIRST_VALID_PIXEL).
 // An independent whole-level numpy implementation of the same arithmetic reproduces the real file as a seam-free
-// image (Example_iSyntax_File_Claude.md section 9).
+// image (docs/Example_iSyntax_File_Claude.md section 9).
 void isyntax_idwt(icoeff_t* idwt, i32 quadrant_width, i32 quadrant_height, bool output_steps_as_png, const char* png_name) {
 	i32 full_width = quadrant_width * 2;
 	i32 full_height= quadrant_height * 2;

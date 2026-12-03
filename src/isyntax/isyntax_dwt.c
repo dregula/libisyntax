@@ -64,7 +64,7 @@
 // iSyntax always calls these with cas = 1 (isyntax_idwt in isyntax.c). Reason: Philips' encoder keeps only "valid"
 // coefficients of a zero-padded image; at the first level the first valid high-pass coefficient is at padded position 1
 // (odd) and the first valid low-pass one at position 2, so every level's interleaved stream begins with a high-pass
-// sample. (Derivation and checks: Philips_Compression_Code_Samples_Claude.md section 5.3.)
+// sample. (Derivation and checks: docs/Philips_Compression_Code_Samples_Claude.md section 5.3.)
 //
 // Edges: lifting at the two ends of a row/column uses whole-sample symmetric extension, as in JPEG 2000. In iSyntax the
 // samples affected are inside the 4-coefficient margins copied from neighbouring tiles and are discarded by the caller,

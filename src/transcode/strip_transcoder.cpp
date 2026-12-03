@@ -2,9 +2,9 @@
 //
 // For every layer k of the DICOM pyramid and every F x F frame (raster order) it produces the reversible 5/3 coefficients that a JPEG 2000 encoder would hold
 // for that frame, WITHOUT leaving the wavelet domain: interior detail coefficients are copied from the stored iSyntax H blocks, a ring of depth h along the
-// frame edges is recomputed from thin pixel strips obtained by a windowed top-down IDWT (see iSyntax_to_DICOM_WSI_Transcoding_Claude.md section 4 and
+// frame edges is recomputed from thin pixel strips obtained by a windowed top-down IDWT (see docs/iSyntax_to_DICOM_WSI_Transcoding_Claude.md section 4 and
 // tools/v1_analysis/windowed_idwt_halo.py, which this file ports). Frames are scheduled in raster rows over ONE sliding window of decoded codeblocks per layer
-// (Halo_Strategy_Comparison_Claude.md): the window holds the blocks the current and the next frame row need and drops the rest, so each block is decoded
+// (docs/Halo_Strategy_Comparison_Claude.md): the window holds the blocks the current and the next frame row need and drops the rest, so each block is decoded
 // once per layer; frame tasks of a row run in parallel over the read-only window.
 //   Wavelet-domain colour conversion (Pipeline_Plan_v2 section 2.2): Y' = Y, Cb = -q(Co) - Cg, Cr = Cb + Co (q = floor or truncating halving), then -128 on LL of Y'.
 //   Omission (layers 0 and 1 only): frames whose RGB strict range (truncating inverse, clamped) is <= S are omitted; a coefficient prefilter avoids the pixel
@@ -40,7 +40,7 @@
 typedef int32_t i32; typedef int16_t i16; typedef int64_t i64; typedef uint64_t u64;
 [[noreturn]] static void die(const char* m, long a = 0, long b = 0, long c = 0) { fprintf(stderr, "FATAL: %s (%ld %ld %ld)\n", m, a, b, c); fflush(stderr); abort(); }
 static int g_edgefix = 0;                                   // coefficients beyond the stored tile grid (padded size ends exactly at a tile edge): 0 = refuse the file (default), 1 zero, 2 mirror, 3 replicate, 4 poison (test only: constant 1000, shows whether any output depends on the missing coefficients)  (--edge-fix)
-static int g_kb = 0, g_kr = 0;                              // --chroma-ll-shift kb,kr: integers added to the LL band of Cb and Cr of every coded frame (compensates the wavelet-domain rounding bias; see Color_Conversion_Claude.md C5)
+static int g_kb = 0, g_kr = 0;                              // --chroma-ll-shift kb,kr: integers added to the LL band of Cb and Cr of every coded frame (compensates the wavelet-domain rounding bias; see docs/Color_Conversion_Claude.md C5)
 static int g_empty = 255;                                   // grey level of empty (non-scanned / non-existent) regions: 255 white (default, as SlideScape), 0 black (--empty-tile-colour black); Y = g_empty, Co = Cg = 0
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 

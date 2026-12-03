@@ -2,7 +2,7 @@
 
 Source folder: `/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ViewingCodeSamples/` (8 `.m` files, 539 lines, Copyright 2020 Koninklijke Philips N.V.). This is the MATLAB/Octave reference for step 3 of the iSyntax pipeline, display post-processing. It is the code behind the viewing PDF (`4522 207 43951 … iSyntax image viewing.pdf`, summarised in [Third_Party_Documentation.md](Third_Party_Documentation.md) §2.2).
 
-Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the codec), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (reading the file), [CLAUDE.md](CLAUDE.md).
+Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the codec), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (reading the file), [CLAUDE.md](../CLAUDE.md).
 
 **Evidence labels:** **[M]** = read in these `.m` files; **[doc]** = the viewing PDF; **[code]** = this repo's C; **[derived]** = computed by hand or by a short Python check; **[inferred]** = my deduction, untested.
 

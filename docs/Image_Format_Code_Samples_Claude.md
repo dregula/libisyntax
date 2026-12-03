@@ -1,6 +1,6 @@
 # Philips image-format code samples (Python + MATLAB): review
 
-Source folder: `/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ImageFormatCodeSamples/` with `Python/` (4 files, 983 lines) and `Matlab/` (8 files, 516 lines). Philips sample code that reads the iSyntax *file* and reassembles an image from its codeblocks. Companion to [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the codec itself), [CLAUDE.md](CLAUDE.md), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) and [Third_Party_Documentation.md](Third_Party_Documentation.md).
+Source folder: `/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ImageFormatCodeSamples/` with `Python/` (4 files, 983 lines) and `Matlab/` (8 files, 516 lines). Philips sample code that reads the iSyntax *file* and reassembles an image from its codeblocks. Companion to [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the codec itself), [CLAUDE.md](../CLAUDE.md), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) and [Third_Party_Documentation.md](Third_Party_Documentation.md).
 
 **Evidence labels:** **[PY]** = read in the Python files; **[M]** = read in the MATLAB files; **[code]** = this repo's C (`file:line`); **[FIC]** = sample headers; **[ran]** = I executed it; **[derived]** = worked out by hand; **[inferred]** = deduction, untested.
 

@@ -27,9 +27,9 @@
 
 // =====================================================================================================
 // ORIENTATION NOTES (added to this fork during a bit-level study of the format; COMMENTS ONLY, no code
-// was changed). Companion documents in the repository root: CLAUDE.md, Example_iSyntax_File_Claude.md,
-// Example_FIC_Files_Claude.md, Philips_Compression_Code_Samples_Claude.md, Image_Format_Code_Samples_Claude.md,
-// Viewing_Code_Samples_Claude.md, Third_Party_Documentation.md. Statements marked [real file] were measured on
+// was changed). Companion documents in the repository root: CLAUDE.md, docs/Example_iSyntax_File_Claude.md,
+// docs/Example_FIC_Files_Claude.md, docs/Philips_Compression_Code_Samples_Claude.md, docs/Image_Format_Code_Samples_Claude.md,
+// docs/Viewing_Code_Samples_Claude.md, docs/Third_Party_Documentation.md. Statements marked [real file] were measured on
 // example_isyntax_files/1.isyntax (data model v1, 25600 x 21504 padded, 6 levels, 33867 codeblocks).
 //
 // FILE LAYOUT

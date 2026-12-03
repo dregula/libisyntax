@@ -1,6 +1,6 @@
 # Third-party documentation: review
 
-Companion to [CLAUDE.md](CLAUDE.md) and [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md). It reviews everything in `../third_party_documentation/` and says what each document gives you, how far to trust it, and where it disagrees with the code or the sample headers.
+Companion to [CLAUDE.md](../CLAUDE.md) and [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md). It reviews everything in `../third_party_documentation/` and says what each document gives you, how far to trust it, and where it disagrees with the code or the sample headers.
 
 **Evidence labels:** **[doc]** = stated in the document; **[code]** = checked in this repo (`file:line`); **[FIC]** = checked in the sample headers; **[inferred]** = my deduction.
 

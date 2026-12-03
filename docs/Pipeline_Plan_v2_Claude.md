@@ -1,6 +1,6 @@
 # iSyntax to DICOM WSI pipeline: plan v2
 
-**Version:** v2 (2026-11-26). Supersedes [Pipeline_Plan_v1_Claude.md](Pipeline_Plan_v1_Claude.md), which stays unchanged. Sections marked "unchanged" are carried over from v1 by reference; everything else is restated here.
+**Version:** v2 (2026-11-26). Supersedes v1, which is no longer kept in the repository (see git history). Sections marked "unchanged from v1" refer to text that is no longer available here.
 **Status:** plan plus one built and verified component (the OpenJPEG coefficient-input patch, section 2.1). No pipeline code yet.
 Companion documents: [iSyntax_to_DICOM_WSI_Transcoding_Claude.md](iSyntax_to_DICOM_WSI_Transcoding_Claude.md), [Color_Conversion_Claude.md](Color_Conversion_Claude.md).
 Tags: **[verified]**, **[spec]**, **[hypothesis]**, **[unverified]**, **open** as in v1.

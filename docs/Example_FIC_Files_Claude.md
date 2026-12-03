@@ -1,6 +1,6 @@
 # Example FIC headers: analysis
 
-Companion to [CLAUDE.md](CLAUDE.md). It covers the six sample iSyntax XML headers ("FIC") in `../example_FIC_files/`: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`.
+Companion to [CLAUDE.md](../CLAUDE.md). It covers the six sample iSyntax XML headers ("FIC") in `../example_FIC_files/`: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`.
 
 **Evidence labels** used throughout:
 

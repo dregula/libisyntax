@@ -1,6 +1,6 @@
 # Core-second model of the halo strategies, from the logs of halo_strategy_footprint.py (decodes, bytes, transform samples) and measured constants.
 #   python3 -B -I halo_strategy_costmodel.py <footprint.log> <iSyntax file bytes> [coded_pyramid_ratio=2.3]
-# Constants (1.isyntax, build-ssse3 = Linux Meson -mssse3, one core; see Halo_Strategy_Comparison_Claude.md):
+# Constants (1.isyntax, build-ssse3 = Linux Meson -mssse3, one core; see docs/Halo_Strategy_Comparison_Claude.md):
 #   decode   = 30.9 us per non-empty codeblock + 7.7 ms per MB compressed (least-squares fit of the six per-level C timings, within 5 %)
 #   lifting/forward transforms = 3 ns per sample (cold libisyntax_tile_read minus decode, includes RGB conversion, so slightly pessimistic)
 #   Tier-1+2 = 6.5 MB/s of coded output per core (tier1_profile.py, noisy); coded pyramid = ratio x file bytes (2.3 measured on 1.isyntax only)

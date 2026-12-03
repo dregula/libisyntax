@@ -1,6 +1,6 @@
 # Independent numpy reconstruction of a v1 .isyntax WSI (read-only; writes only to the output directory given).
 # usage: reconstruct_np.py <file.isyntax> <blocks.csv> <outdir> [downsample=32]
-# Geometry (from Philips MATLAB generate_struct / validwaveletcoefficientposition, verified in Philips_Compression_Code_Samples_Claude.md):
+# Geometry (from Philips MATLAB generate_struct / validwaveletcoefficientposition, verified in docs/Philips_Compression_Code_Samples_Claude.md):
 #   scale s: H coefficient n sits at padded-image position (3<<s)-2 + 2^(s+1) n ; LL coefficient n at that + 2^s
 #   per level: out[m]: even m <- H (inverse of d-step), odd m <- L ; L_{s-1}[n] = out[n-1]
 import sys, os, csv, re, struct, zlib, time, collections

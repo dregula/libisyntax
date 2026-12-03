@@ -6,7 +6,10 @@ build/
 builddir/
 reconfigure/
 .bashrc
+.bash_profile
 .gitconfig
+.profile
+.zshrc
 *.exe
 *.dll
 *.app/*
@@ -23,3 +26,9 @@ build-*/
 .venv/
 __pycache__/
 *.pyc
+
+# Editor / shell / tool settings and local files (not project content)
+.idea
+.ripgreprc
+.zprofile
+.gitmodules

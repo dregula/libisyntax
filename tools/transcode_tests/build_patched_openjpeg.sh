@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build OpenJPEG 2.5.4 with the coefficient-input patch and the byte-identity test (see Pipeline_Plan_v2_Claude.md, section 2.1).
+# Build OpenJPEG 2.5.4 with the coefficient-input patch and the byte-identity test (see docs/Pipeline_Plan_v2_Claude.md, section 2.1).
 #   tools/transcode_tests/build_patched_openjpeg.sh            # clone (if needed), patch, build, compile the test
 #   ext/test-bin/coeff_input_test <dir with *_rgb.raw / *_coef.raw> tissue edge glass
 # Test data: .venv/bin/python3 -B -I tools/v1_analysis/make_coeff_test_frames.py <file.isyntax> <blocks.csv> <outdir>
