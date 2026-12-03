@@ -1,6 +1,6 @@
 # Third-party documentation: review
 
-Companion to [CLAUDE.md](CLAUDE.md) and [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md). It reviews everything in `../third_party_documentation/` and says what each document gives you, how far to trust it, and where it disagrees with the code or the sample headers.
+Companion to [CLAUDE.md](../CLAUDE.md) and [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md). It reviews everything in `../third_party_documentation/` and says what each document gives you, how far to trust it, and where it disagrees with the code or the sample headers.
 
 **Evidence labels:** **[doc]** = stated in the document; **[code]** = checked in this repo (`file:line`); **[FIC]** = checked in the sample headers; **[inferred]** = my deduction.
 
@@ -212,7 +212,7 @@ The JPEG 2000 edge-correction notes derive their formulas for a tile whose origi
 
 ### 5.4 Samples versus the notes
 
-- The codeblock note describes the Philips reference file `1.txt` as "the smallest reference, **version-1**, iSyntax WSI file". The sample `1.fic` has `PIM_DP_UFS_INTERFACE_VERSION = 100.4`, which libisyntax classes as **v2** (data model ≥ 100) **[FIC]**. I ran the Philips Python metadata reader on copies of `1.fic` and `PAS.fic`: it reads the dimensions correctly but fails at `block_header_table()` because there is no `UFS_IMAGE_BLOCK_HEADER_TABLE` (see [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) §3.1). So either that SDK file is not the same as `1.fic`, or "version-1" meant compressor v1 (true of all six samples). Resolved: `example_isyntax_files/1.isyntax` is the v1 (5.0) file and `1.fic` is the v2 export of the same scan; see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §1.
+- The codeblock note describes the Philips reference file `1.txt` as "the smallest reference, **version-1**, iSyntax WSI file". The sample `1.fic` has `PIM_DP_UFS_INTERFACE_VERSION = 100.4`, which libisyntax classes as **v2** (data model ≥ 100) **[FIC]**. I ran the Philips Python metadata reader on copies of `1.fic` and `PAS.fic`: it reads the dimensions correctly but fails at `block_header_table()` because there is no `UFS_IMAGE_BLOCK_HEADER_TABLE` (see [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) §3.1). So either that SDK file is not the same as `1.fic`, or "version-1" meant compressor v1 (true of all six samples). Resolved: `iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax` is the v1 (5.0) file and `1.fic` is the v2 export of the same scan; see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §1.
 - The "Q2-lossy" note says the *v1* schema achieves 15:1. The samples show ratio 15 as the declared value, and observed ratios of 11.6–64 depending on tissue content (Example_FIC_Files_Claude.md section 1).
 
 ## 6. Gaps: what is referenced but not in the folder

@@ -9,7 +9,7 @@
 #     meson-default  existing ./builddir (Meson, plain -O3). x86 gets only __SSE2__  => SCALAR YCoCg path (truncating "/2")
 #     meson-ssse3    ./build-ssse3 (Meson, -mssse3)                               => SIMD   YCoCg path (floor ">>1")
 #     cmake-native   ./cmake-build (CMake adds -march=native)                     => SIMD   YCoCg path (floor ">>1")
-#   isyntax_file: default ../example_isyntax_files/1.isyntax (relative to the repository root)
+#   isyntax_file: default ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax (relative to the repository root)
 #
 # Environment:  C_DECODER_OUTPUT  output root (default: ../c_decoder_output next to the repository)
 #               FULL_TIFF=1       also run isyntax-to-tiff (LZW, lossless; large and slow; off by default)
@@ -19,7 +19,7 @@ set -euo pipefail
 
 VARIANT="${1:?usage: $0 <meson-default|meson-ssse3|cmake-native> [isyntax_file]}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FILE="$(readlink -f "${2:-$REPO/../example_isyntax_files/1.isyntax}")"
+FILE="$(readlink -f "${2:-$REPO/../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax}")"
 OUTROOT="$(readlink -m "${C_DECODER_OUTPUT:-$REPO/../c_decoder_output}")"
 [ -f "$FILE" ] || { echo "input file not found: $FILE" >&2; exit 1; }
 

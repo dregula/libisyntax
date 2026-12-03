@@ -15,15 +15,15 @@ Prefer explaining and annotating over refactoring. Do not change decoder behavio
 
 ### Path convention
 
-The parent folder of this repository (the one that holds `libisyntax/`, `example_isyntax_files/`, `c_decoder_output/` and `third_party_documentation/`) is written as `$SOURCEROOT` in this repository. Each developer sets that environment variable outside the repository (it is deliberately not committed). Relative paths such as `../example_isyntax_files/` also work from the repo root.
+The parent folder of this repository (the one that holds `libisyntax/`, `iSyntax_DICOM_Conversion_2026/` (review material for the team, including `example_isyntax_files/`), `example_FIC_files_truncated_of_B64/`, `c_decoder_output/` and `third_party_documentation/`) is written as `$SOURCEROOT` in this repository. Each developer sets that environment variable outside the repository (it is deliberately not committed). Relative paths such as `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` also work from the repo root.
 
 ### Companion material (outside this repo)
 
 | Path | Contents |
 |---|---|
 | `../third_party_documentation/` | Specs and papers: Philips iSyntax format PDF (+ markdown conversion), Hulsken 2016 paper, Hulsken patent US20180255321A1, webinar slides, and earlier `*_Claude.md` notes (YCoCg-R→RCT, codeblock ordering, JPEG2000/DICOM/OME transcoding comparisons). Check these before re-deriving anything. |
-| `../example_FIC_files/` | Extracted XML headers: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`. |
-| `../example_isyntax_files/` | `1.isyntax`: one complete real file (88.9 MB, data model v1, same scan as `1.fic`). |
+| `../example_FIC_files_truncated_of_B64/` | Extracted XML headers: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`. **Truncated of all base64 elements** (so `DICOM_ICCPROFILE`, the block header tables and the label/macro data are empty here; the real `.isyntax` headers carry the ICC profiles). |
+| `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` | `1.isyntax`: one complete real file (88.9 MB, data model v1, same scan as `1.fic`). |
 
 More specs and FIC samples are expected later. The `.fic` files are plain XML text, so use `grep -a`.
 
@@ -31,10 +31,10 @@ More specs and FIC samples are expected later. The `.fic` files are plain XML te
 
 - `isyntax.c:629-632` handle `DP_WAVELET_QUANTIZER_SETTINGS_PER_COLOR` (0x1019), `..._PER_LEVEL` (0x101A), `DP_WAVELET_QUANTIZER` (0x101B) and `DP_WAVELET_DEADZONE` (0x101C) as **empty `{} break;` stubs**. The values are not stored anywhere.
 - The decode path has **no dequantization step**. Coefficients go: bitplanes → `i16` → signed-magnitude to two's-complement → IDWT, with no scale factor or deadzone reconstruction offset.
-- **Resolved by Philips' own encoder** (`CompressionCodeSamples/quantanddeadzone.m`, see [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) section 3): the encoder zeroes coefficients with `abs(c) <= deadzone`, then truncates the rest toward zero to a multiple of `2^Quantizer`. Nothing is divided, so the decoder needs no dequantization. Effect on the bitplanes: the lowest `Quantizer` magnitude planes are always empty and never stored, and small values never occur. LL is never quantized, and neither are levels beyond the table.
+- **Resolved by Philips' own encoder** (`CompressionCodeSamples/quantanddeadzone.m`, see [Philips_Compression_Code_Samples_Claude.md](docs/Philips_Compression_Code_Samples_Claude.md) section 3): the encoder zeroes coefficients with `abs(c) <= deadzone`, then truncates the rest toward zero to a multiple of `2^Quantizer`. Nothing is divided, so the decoder needs no dequantization. Effect on the bitplanes: the lowest `Quantizer` magnitude planes are always empty and never stored, and small values never occur. LL is never quantized, and neither are levels beyond the table.
 - The spec's "greater or equal" deadzone wording is **wrong** (the code uses `<=`).
 - `Quality=2` in the derivation string is Philips' "Q2" parameter set, and the sample FIC values are exactly that set. Column 1 of the Philips matrices is Y, column 2 is Co and Cg. Header level 0 is the first (finest) DWT level, i.e. scale 0 in this code.
-- **Verified on real data** ([Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md)): in `example_isyntax_files/1.isyntax` (88.9 MB, interface 5.0 = the v1 export of the same scan as `1.fic`), all 33,867 codeblocks decode, and **none** has a forced-clear mask bit set (v1 numbering: Y level 0 bit 1 clear; chroma level 0 bits 1-4; chroma level 1 bits 1-2). The smallest nonzero coefficient equals the deadzone (2, 16, 8).
+- **Verified on real data** ([Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md)): in `iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax` (88.9 MB, interface 5.0 = the v1 export of the same scan as `1.fic`), all 33,867 codeblocks decode, and **none** has a forced-clear mask bit set (v1 numbering: Y level 0 bit 1 clear; chroma level 0 bits 1-4; chroma level 1 bits 1-2). The smallest nonzero coefficient equals the deadzone (2, 16, 8).
 
 ### What the sample headers contain (all 6 files are identical here)
 
@@ -47,7 +47,7 @@ group A: (1,2) (0,0)
 group B: (4,16) (2,8) (0,0)
 ```
 
-Resolved by the spec (Tables 11-12): group A is **Y**, group B is **Co and Cg**; entries are per level, level 0 first; quantizer means "rounded to 2^Q" and deadzone means small coefficients are zeroed. Details, and block-size evidence that supports this, are in [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) section 6.
+Resolved by the spec (Tables 11-12): group A is **Y**, group B is **Co and Cg**; entries are per level, level 0 first; quantizer means "rounded to 2^Q" and deadzone means small coefficients are zeroed. Details, and block-size evidence that supports this, are in [Example_FIC_Files_Claude.md](docs/Example_FIC_Files_Claude.md) section 6.
 
 Still open:
 - Group B (chroma) has 3 header entries but Philips' Q2 matrices have only 2 rows. The third `(0,0)` entry changes nothing in the data; why it is listed is unknown.
@@ -71,10 +71,10 @@ cmake -B cmake-build -DCMAKE_BUILD_TYPE=Release && cmake --build cmake-build
 Targets: `libisyntax` (shared lib), `isyntax_example` (tile/region dump, PNG), `isyntax-to-tiff` (needs libtiff), `isyntax-dirwalk`, `thread_test`.
 
 Notes:
-- **The two build systems select different code paths (measured, see Example_iSyntax_File_Claude.md §9.1 and `builddir/compile_commands.json`).** CMake adds `-march=native`, so on this machine (ssse3 + avx2) `__SSSE3__` is defined and the YCoCg->RGB conversion runs the **SIMD floor (`>>1`)** path. The Meson build adds **no `-march` flag on x86** (only on Apple Silicon): the existing `builddir/` was compiled with plain `-O3`, only `__SSE2__` is defined, and the conversion runs the **scalar truncating (`/2`)** path. The wavelet lifting is integer and bit-exact in every variant, but the two colour paths give different RGB for about 64% of the pixels of the real file (R and B by up to 2 levels, G by up to 1). **Always record which build produced a decoder output.** To get the SIMD path from Meson use `meson setup build-ssse3 -Dc_args=-mssse3`.
+- **The two build systems select different code paths (measured, see docs/Example_iSyntax_File_Claude.md §9.1 and `builddir/compile_commands.json`).** CMake adds `-march=native`, so on this machine (ssse3 + avx2) `__SSSE3__` is defined and the YCoCg->RGB conversion runs the **SIMD floor (`>>1`)** path. The Meson build adds **no `-march` flag on x86** (only on Apple Silicon): the existing `builddir/` was compiled with plain `-O3`, only `__SSE2__` is defined, and the conversion runs the **scalar truncating (`/2`)** path. The wavelet lifting is integer and bit-exact in every variant, but the two colour paths give different RGB for about 64% of the pixels of the real file (R and B by up to 2 levels, G by up to 1). **Always record which build produced a decoder output.** To get the SIMD path from Meson use `meson setup build-ssse3 -Dc_args=-mssse3`.
 - CMake also changes `VREG_INT_COUNT` (AVX2/SSE lifting paths) and uses NEON on Apple Silicon.
 - `.gitignore` excludes `*.json *.xml *.isyntax build/ builddir/ .claude/ reconfigure/`. A `.gitignore` edit is currently uncommitted.
-- There is no real `.isyntax` test data in the repo. `test/fetch.py` downloads it and `test/expected_output/` holds the references. One real file is available outside the repo: `$SOURCEROOT/example_isyntax_files/1.isyntax` (v1 data model, same scan as `1.fic`). Read-only Python analysis tools for such files are in `tools/v1_analysis/` (plus `tools/run_c_decoder.sh`, see "Running the C decoder" below); they include an independent numpy reconstruction of the full image (needs the repo's `.venv`, Python 3.14 + numpy).
+- There is no real `.isyntax` test data in the repo. `test/fetch.py` downloads it and `test/expected_output/` holds the references. One real file is available outside the repo: `$SOURCEROOT/iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax` (v1 data model, same scan as `1.fic`). Read-only Python analysis tools for such files are in `tools/v1_analysis/` (plus `tools/run_c_decoder.sh`, see "Running the C decoder" below); they include an independent numpy reconstruction of the full image (needs the repo's `.venv`, Python 3.14 + numpy).
 
 ## Running the C decoder and storing its output for Claude
 
@@ -98,8 +98,8 @@ $SOURCEROOT/c_decoder_output/
 
 ```bash
 mkdir -p ../c_decoder_output/reference_numpy
-.venv/bin/python3 -I tools/v1_analysis/parse_v1.py ../example_isyntax_files/1.isyntax ../c_decoder_output/reference_numpy/blocks.csv
-SAVE_PLANES=1 .venv/bin/python3 -I tools/v1_analysis/reconstruct_np.py ../example_isyntax_files/1.isyntax \
+.venv/bin/python3 -I tools/v1_analysis/parse_v1.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax ../c_decoder_output/reference_numpy/blocks.csv
+SAVE_PLANES=1 .venv/bin/python3 -I tools/v1_analysis/reconstruct_np.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax \
     ../c_decoder_output/reference_numpy/blocks.csv ../c_decoder_output/reference_numpy 32
 ```
 
@@ -117,7 +117,7 @@ Recommended: run `meson-default` first (it is the build that already exists) and
 
 ```bash
 cd $SOURCEROOT/libisyntax
-tools/run_c_decoder.sh meson-default                 # default input: ../example_isyntax_files/1.isyntax
+tools/run_c_decoder.sh meson-default                 # default input: ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax
 tools/run_c_decoder.sh cmake-native
 # optional: more tiles, or the full lossless TIFF (large and slow)
 EXTRA_TILES="0 40 40;1 20 20" tools/run_c_decoder.sh meson-default
@@ -168,7 +168,7 @@ XML header (FIC) | EOT "\r\n\x04" | [Seektable] | Codeblocks
 ```
 
 - `isyntax_open` (`isyntax.c:3110`) reads 1 MB chunks and scans for `\x04` to find the end of the XML. The XML is parsed incrementally with `yxml`.
-- Data model version: `<100` is iSyntax v1 (block header table, `UFS_IMAGE_BLOCK_HEADER_TABLE` 0x2014, base64 DICOM-tagged records; this is the only layout Philips' Python/MATLAB samples understand). `>=100` is v2 (cluster header templates, cluster header table 0x201f, valid-data envelopes), which is documented only by this repo's C code and the sample FICs. All six sample FICs are 100.4. The one real file, `example_isyntax_files/1.isyntax`, is v1 (5.0); its seektable and the v2 table of `1.fic` agree on all 33,867 blocks.
+- Data model version: `<100` is iSyntax v1 (block header table, `UFS_IMAGE_BLOCK_HEADER_TABLE` 0x2014, base64 DICOM-tagged records; this is the only layout Philips' Python/MATLAB samples understand). `>=100` is v2 (cluster header templates, cluster header table 0x201f, valid-data envelopes), which is documented only by this repo's C code and the sample FICs. All six sample FICs are 100.4. The one real file, `iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax`, is v1 (5.0); its seektable and the v2 table of `1.fic` agree on all 33,867 blocks.
 - Image types in one file: `MACROIMAGE`, `LABELIMAGE` (base64 JPEG) and `WSI` (wavelet pyramid).
 - Dimensions are 5-D: `x, y, color(Y/Co/Cg), scale(0-8), waveletcoeff(LL/LH/HL/HH)`. A block header template gives a codeblock's `block_width/height` (128), `color`, `scale`, and `waveletcoeff` (1 = LL; 3 = HL+LH+HH).
 - `PER_LEVEL_PADDING = 3`. Level-0 padding is `(3 << level_count) - 3` per side. Image width is padded width minus 2×padding (`isyntax.c:690`).
@@ -192,7 +192,7 @@ Per-codeblock pipeline, all little-endian and LSB-first:
 4. **Bitmask**: bit `i` says whether bitplane `i` of that coefficient is present at all. Absent planes are all-zero and are not stored. In v1 the masks are at the end of the decompressed data when planes are missing. In v2 they are in the header.
    - v1 plane order per coefficient: `bit0 = sign`, then LSB→MSB (`shift = i-1`).
    - v2 plane order: sign, then MSB→LSB, interleaved across the coefficients (`shift = 15-i`).
-5. **Unpack** bitplanes into `u16` words (SIMD bit-spread at `isyntax.c:2994`), reorder 16 consecutive values into 4×4 areas then raster rows (`isyntax.c:3014`). Each bitplane byte is one 4×2 area (the webinar's "symbol"), so 16 consecutive values (two bytes) form a 4×4 area. The "snake" order is not visible in the code, which copies rows without reversing them. See Third_Party_Documentation.md section 2.4, then convert **sign-magnitude → two's complement** (bit 15 = sign).
+5. **Unpack** bitplanes into `u16` words (SIMD bit-spread at `isyntax.c:2994`), reorder 16 consecutive values into 4×4 areas then raster rows (`isyntax.c:3014`). Each bitplane byte is one 4×2 area (the webinar's "symbol"), so 16 consecutive values (two bytes) form a 4×4 area. The "snake" order is not visible in the code, which copies rows without reversing them. See docs/Third_Party_Documentation.md section 2.4, then convert **sign-magnitude → two's complement** (bit 15 = sign).
 
 Output is `coeff_count × w × h` `i16` values. In `coeff_h`, order is HL, LH, HH (offsets 0, +stride, +2·stride).
 
@@ -211,17 +211,20 @@ Output is `coeff_count × w × h` `i16` values. In `coeff_h`, order is HL, LH, H
   - The valid output starts at pixel `ISYNTAX_IDWT_FIRST_VALID_PIXEL = 7`. The result is a `2·block` tile (256 px for 128 blocks).
   - Each IDWT output is split into 4 child tiles (`isyntax.c:2330`). These become the **LL input of the next finer scale**. Scale 0 is full resolution and the pyramid is built top-down from `max_scale`.
 - Quirks to keep in mind:
-  - After the IDWT, the **Y channel is converted to an absolute value** (`isyntax.c:2399`). Co and Cg stay signed. Measured on the real file ([Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §9): Y never goes negative (range 48 to 257), so this step changes nothing on that slide.
-  - The scalar `ycocg_to_rgb` uses `/2` (truncation) and clamps only at the top (`ATMOST(255, ...)`); the SIMD paths use `>>1` (floor) and saturate both ends. **Measured on the real file: 64.5% of pixels differ between the two roundings (R and B by 0-2 levels, G by 0-1)**, so which path runs decides most pixels. No pixel went below 0 on that slide, so the missing lower clamp did not matter there. See [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §9.1.
+  - After the IDWT, the **Y channel is converted to an absolute value** (`isyntax.c:2399`). Co and Cg stay signed. Measured on the real file ([Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md) §9): Y never goes negative (range 48 to 257), so this step changes nothing on that slide.
+  - The scalar `ycocg_to_rgb` uses `/2` (truncation) and clamps only at the top (`ATMOST(255, ...)`); the SIMD paths use `>>1` (floor) and saturate both ends. **Measured on the real file: 64.5% of pixels differ between the two roundings (R and B by 0-2 levels, G by 0-1)**, so which path runs decides most pixels. No pixel went below 0 on that slide, so the missing lower clamp did not matter there. See [Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md) §9.1.
 
 ## Companion documents
 
-- [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md): analysis of the one real file: byte layout and chunk order, bitplane statistics, the Quantizer/Deadzone check on every codeblock, and an independent full-image reconstruction (clean, no tile seams).
-- [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md): analysis of the six sample headers, including quantizer/deadzone evidence.
-- [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md): review of Philips' MATLAB encoder/decoder (`/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/CompressionCodeSamples`, outside the repo; all three Philips sample folders are now reviewed). It is the bit-level reference for Hulsken, quantization and the wavelet geometry.
-- [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md): review of Philips' Python and MATLAB for reading the file (`/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ImageFormatCodeSamples`). It covers the v1 layout only and cannot read the v2 sample headers past the metadata step. The C code's block-ID logic is a port of it.
-- [Viewing_Code_Samples_Claude.md](Viewing_Code_Samples_Claude.md): review of Philips' CLAHE and sharpening reference (display post-processing; not decoding). libisyntax does none of it. All its constants are hard-coded: 40 px regions, 256 bins, clip limit 7 per bin, sharpening gain 2.0 halved per level.
-- [Third_Party_Documentation.md](Third_Party_Documentation.md): review of the Philips specs, papers and earlier AI notes, with discrepancies and gaps. Read its section 5 for known issues in this code (swapped arguments in `isyntax_is_parent_tile_missing`, scalar YCoCg path rounding and clamping).
+All project markdown except this file lives in [docs/](docs/) (including `docs/README.md`, the upstream README). Relative links inside `docs/` point to `../CLAUDE.md`.
+
+- [Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md): analysis of the one real file: byte layout and chunk order, bitplane statistics, the Quantizer/Deadzone check on every codeblock, and an independent full-image reconstruction (clean, no tile seams).
+- [Example_FIC_Files_Claude.md](docs/Example_FIC_Files_Claude.md): analysis of the six sample headers, including quantizer/deadzone evidence.
+- [Philips_Compression_Code_Samples_Claude.md](docs/Philips_Compression_Code_Samples_Claude.md): review of Philips' MATLAB encoder/decoder (`/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/CompressionCodeSamples`, outside the repo; all three Philips sample folders are now reviewed). It is the bit-level reference for Hulsken, quantization and the wavelet geometry.
+- [Image_Format_Code_Samples_Claude.md](docs/Image_Format_Code_Samples_Claude.md): review of Philips' Python and MATLAB for reading the file (`/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ImageFormatCodeSamples`). It covers the v1 layout only and cannot read the v2 sample headers past the metadata step. The C code's block-ID logic is a port of it.
+- [Viewing_Code_Samples_Claude.md](docs/Viewing_Code_Samples_Claude.md): review of Philips' CLAHE and sharpening reference (display post-processing; not decoding). libisyntax does none of it. All its constants are hard-coded: 40 px regions, 256 bins, clip limit 7 per bin, sharpening gain 2.0 halved per level.
+- [Third_Party_Documentation.md](docs/Third_Party_Documentation.md): review of the Philips specs, papers and earlier AI notes, with discrepancies and gaps. Read its section 5 for known issues in this code (swapped arguments in `isyntax_is_parent_tile_missing`, scalar YCoCg path rounding and clamping).
+- [Review_Decisions.md](docs/Review_Decisions.md): the owner's decisions and visual review findings (SlideScape A/B testing, ICC profiles, tile omission, CLAHE open item).
 
 ## Conventions
 

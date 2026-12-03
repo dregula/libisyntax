@@ -1,8 +1,8 @@
-# Example iSyntax file (`example_isyntax_files/1.isyntax`): analysis
+# Example iSyntax file (`iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax`): analysis
 
-File: `$SOURCEROOT/example_isyntax_files/1.isyntax`, 88,928,078 bytes, dated 2020-05-11. This is the first real file with codeblocks, so it is the first time the Quantizer/Deadzone predictions in the earlier documents could be tested on data. Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the algorithm), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) (the sample headers), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (Philips' file reader), [CLAUDE.md](CLAUDE.md).
+File: `$SOURCEROOT/iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax`, 88,928,078 bytes, dated 2020-05-11. This is the first real file with codeblocks, so it is the first time the Quantizer/Deadzone predictions in the earlier documents could be tested on data. Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the algorithm), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) (the sample headers), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (Philips' file reader), [CLAUDE.md](../CLAUDE.md).
 
-**Evidence labels:** **[ran]** = I executed it; **[derived]** = computed from the results; **[inferred]** = deduction. Scripts are in [tools/v1_analysis/](tools/v1_analysis/). Nothing was written next to your file, and the decoder in `src/` was not touched.
+**Evidence labels:** **[ran]** = I executed it; **[derived]** = computed from the results; **[inferred]** = deduction. Scripts are in [tools/v1_analysis/](../tools/v1_analysis/). Nothing was written next to your file, and the decoder in `src/` was not touched.
 
 ## 1. What the file is
 
@@ -205,4 +205,4 @@ So the earlier statement that the scalar path matters only for "tail pixels" und
 ## 10. Housekeeping notes
 
 - `.venv/` (Python 3.14 with numpy) sits inside the repository folder; `git status` does not list it, because it carries its own `.gitignore`. The scratch arrays I wrote to `$SOURCEROOT/_scratch_recon/` (3 GB) were deleted at the end of this session.
-- Tools added in [tools/v1_analysis/](tools/v1_analysis/): `layout.py`, `compare_v1_v2.py`, `stream_stats.py`, `reconstruct_np.py` (plus the earlier `parse_v1.py`, `hulsken_v1.py`, `exhaustive.py`). All are read-only with respect to the input files.
+- Tools added in [tools/v1_analysis/](../tools/v1_analysis/): `layout.py`, `compare_v1_v2.py`, `stream_stats.py`, `reconstruct_np.py` (plus the earlier `parse_v1.py`, `hulsken_v1.py`, `exhaustive.py`). All are read-only with respect to the input files.
