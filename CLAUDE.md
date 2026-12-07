@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 Fork of `libisyntax` (https://github.com/dregula/libisyntax, upstream by Pieter Valkema), the core decoder behind the SlideScape whole-slide-image viewer. It reads Philips iSyntax files. In this fork the library is used as a **reference implementation for studying the iSyntax format**, not only as a decoder.
 
 ## Goals of this fork (read this first)
@@ -24,12 +26,13 @@ The parent folder of this repository (the one that holds `libisyntax/`, `iSyntax
 | `../third_party_documentation/` | Specs and papers: Philips iSyntax format PDF (+ markdown conversion), Hulsken 2016 paper, Hulsken patent US20180255321A1, webinar slides, and earlier `*_Claude.md` notes (YCoCg-R→RCT, codeblock ordering, JPEG2000/DICOM/OME transcoding comparisons). Check these before re-deriving anything. |
 | `../example_FIC_files_truncated_of_B64/` | Extracted XML headers: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`. **Truncated of all base64 elements** (so `DICOM_ICCPROFILE`, the block header tables and the label/macro data are empty here; the real `.isyntax` headers carry the ICC profiles). |
 | `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` | `1.isyntax`: one complete real file (88.9 MB, data model v1, same scan as `1.fic`). |
+| `../example_ISYNTAX_files/` (capitalised on purpose) | Local WSL copies of example `.isyntax` files, chosen per stain from the Box/DpsBulk collection so that `/mnt/Box` need not be mounted. Currently `1.isyntax`; H&E, PAS-type special stains and immunostain (DAB) examples are to be added. |
 
 More specs and FIC samples are expected later. The `.fic` files are plain XML text, so use `grep -a`.
 
 ## Key finding: the library never uses Quantizer/Deadzone
 
-- `isyntax.c:629-632` handle `DP_WAVELET_QUANTIZER_SETTINGS_PER_COLOR` (0x1019), `..._PER_LEVEL` (0x101A), `DP_WAVELET_QUANTIZER` (0x101B) and `DP_WAVELET_DEADZONE` (0x101C) as **empty `{} break;` stubs**. The values are not stored anywhere.
+- the header parser in `isyntax_open` (the `case 0x1019`..`0x101C` branches) handles `DP_WAVELET_QUANTIZER_SETTINGS_PER_COLOR` (0x1019), `..._PER_LEVEL` (0x101A), `DP_WAVELET_QUANTIZER` (0x101B) and `DP_WAVELET_DEADZONE` (0x101C) as **empty `{} break;` stubs**. The values are not stored anywhere.
 - The decode path has **no dequantization step**. Coefficients go: bitplanes → `i16` → signed-magnitude to two's-complement → IDWT, with no scale factor or deadzone reconstruction offset.
 - **Resolved by Philips' own encoder** (`CompressionCodeSamples/quantanddeadzone.m`, see [Philips_Compression_Code_Samples_Claude.md](docs/Philips_Compression_Code_Samples_Claude.md) section 3): the encoder zeroes coefficients with `abs(c) <= deadzone`, then truncates the rest toward zero to a multiple of `2^Quantizer`. Nothing is divided, so the decoder needs no dequantization. Effect on the bitplanes: the lowest `Quantizer` magnitude planes are always empty and never stored, and small values never occur. LL is never quantized, and neither are levels beyond the table.
 - The spec's "greater or equal" deadzone wording is **wrong** (the code uses `<=`).
@@ -62,6 +65,9 @@ Two build systems (keep both working): CMake and Meson. Output binaries land in 
 meson setup builddir         # first time; add -Dtests=true for tests
 ninja -C builddir
 meson test -C builddir          # needs a test slide, see test/fetch.py
+meson test -C builddir regression_example_tile_3_5_10_pixel_check   # single test
+# Other test names: smoke_example_runs_no_args, smoke_example_runs_with_test_slide_showing_levels, smoke_thread_test
+# The slide (testslide.isyntax, from Zenodo) is downloaded at build time by a custom_target when -Dtests=true.
 
 # CMake
 cmake -B cmake-build -DCMAKE_BUILD_TYPE=Release && cmake --build cmake-build
@@ -73,83 +79,16 @@ Targets: `libisyntax` (shared lib), `isyntax_example` (tile/region dump, PNG), `
 Notes:
 - **The two build systems select different code paths (measured, see docs/Example_iSyntax_File_Claude.md §9.1 and `builddir/compile_commands.json`).** CMake adds `-march=native`, so on this machine (ssse3 + avx2) `__SSSE3__` is defined and the YCoCg->RGB conversion runs the **SIMD floor (`>>1`)** path. The Meson build adds **no `-march` flag on x86** (only on Apple Silicon): the existing `builddir/` was compiled with plain `-O3`, only `__SSE2__` is defined, and the conversion runs the **scalar truncating (`/2`)** path. The wavelet lifting is integer and bit-exact in every variant, but the two colour paths give different RGB for about 64% of the pixels of the real file (R and B by up to 2 levels, G by up to 1). **Always record which build produced a decoder output.** To get the SIMD path from Meson use `meson setup build-ssse3 -Dc_args=-mssse3`.
 - CMake also changes `VREG_INT_COUNT` (AVX2/SSE lifting paths) and uses NEON on Apple Silicon.
-- `.gitignore` excludes `*.json *.xml *.isyntax build/ builddir/ .claude/ reconfigure/`. A `.gitignore` edit is currently uncommitted.
+- `.gitignore` excludes `*.json *.xml *.isyntax build/ builddir/ cmake-build*/ .claude/ reconfigure/ .idea/ release/` (plus `*.exe *.dll *.app/* *.desktop *.ini`). A `.json` or `.xml` file you add will be silently ignored, so use `git add -f` if it must be tracked.
 - There is no real `.isyntax` test data in the repo. `test/fetch.py` downloads it and `test/expected_output/` holds the references. One real file is available outside the repo: `$SOURCEROOT/iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax` (v1 data model, same scan as `1.fic`). Read-only Python analysis tools for such files are in `tools/v1_analysis/` (plus `tools/run_c_decoder.sh`, see "Running the C decoder" below); they include an independent numpy reconstruction of the full image (needs the repo's `.venv`, Python 3.14 + numpy).
 
-## Running the C decoder and storing its output for Claude
+## Running the C decoder
 
-**Who runs what.** Claude's own sessions cannot execute compiled binaries (the permission system blocked it twice; do not try to work around that). So **you run the C decoder in a normal terminal, store the output in the folder below, and tell Claude the run folder**. Claude then reads the files (PNG, JPEG, logs, checksums) and compares them with the independent numpy reconstruction. Claude *can* run Python (`.venv/bin/python3 -I`, numpy 2.5) and the read-only tools in `tools/v1_analysis/`.
-
-**Where the output goes** (outside the repository, next to the other example folders; override with `C_DECODER_OUTPUT`):
-
-```
-$SOURCEROOT/c_decoder_output/
-  reference_numpy/                     Y.npy Co.npy Cg.npy  (int16 planes of the numpy reconstruction, ~3.2 GB; see step 1)
-  <YYYYMMDD_HHMMSS>_<variant>_<file>/  one folder per run, never overwritten
-      RUN.txt         date, variant, build flags, compiler, git commit, CPU flags, input name/size/sha256, every command, file list
-      SHA256SUMS.txt  checksums of every file in the run folder
-      levels.log      isyntax_example <file>  (metadata, level sizes, tile grid), with timing
-      label.jpg macro.jpg  and their logs
-      tile_L<level>_<x>_<y>.log  and  tiles/L<level>_x<x>_y<y>.png   (256x256 RGBA tiles)
-      full_lzw.tif    only if FULL_TIFF=1 (isyntax-to-tiff, lossless, large)
-```
-
-**Step 1: one-time reference for comparison (about 3 minutes, about 15 GB RAM).** From the repository root:
-
-```bash
-mkdir -p ../c_decoder_output/reference_numpy
-.venv/bin/python3 -I tools/v1_analysis/parse_v1.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax ../c_decoder_output/reference_numpy/blocks.csv
-SAVE_PLANES=1 .venv/bin/python3 -I tools/v1_analysis/reconstruct_np.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax \
-    ../c_decoder_output/reference_numpy/blocks.csv ../c_decoder_output/reference_numpy 32
-```
-
-(Claude can do this step itself.) The planes cover the valid region (25222 x 21126), i.e. padded coordinates minus the 189-pixel padding.
-
-**Step 2: run the C decoder.** `tools/run_c_decoder.sh <variant> [isyntax_file]` builds the chosen variant, runs the example programs, and writes the run folder:
-
-| variant | build | YCoCg->RGB path expected |
-|---|---|---|
-| `meson-default` | existing `./builddir` (`ninja -C builddir`) | scalar, truncating `/2` |
-| `meson-ssse3` | `./build-ssse3` (`meson setup build-ssse3 -Dc_args=-mssse3`) | SIMD, floor `>>1` |
-| `cmake-native` | `./cmake-build` (CMake, `-march=native`) | SIMD, floor `>>1` |
-
-Recommended: run `meson-default` first (it is the build that already exists) and then `cmake-native`; the two should differ in about 64% of pixels, which tests the rounding finding.
-
-```bash
-cd $SOURCEROOT/libisyntax
-tools/run_c_decoder.sh meson-default                 # default input: ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax
-tools/run_c_decoder.sh cmake-native
-# optional: more tiles, or the full lossless TIFF (large and slow)
-EXTRA_TILES="0 40 40;1 20 20" tools/run_c_decoder.sh meson-default
-FULL_TIFF=1 tools/run_c_decoder.sh cmake-native
-```
-
-The script writes level 0 tiles (35,35) (36,35) (35,36) (36,36) at a tissue edge, (60,40) tissue interior, (10,10) blank glass, (97,50) the edge of the scanned area, level 2 tile (15,9), level 3 tile (7,4), and **all 12 tiles of level 5** (the whole slide at 1/32 resolution, 4 x 3 tiles). Tile coordinates are `<level> <tile_x> <tile_y>` in that level's tile grid; level 0 is full resolution.
-
-**Manual equivalent** (one tile; the example program is `builddir/isyntax_example`, or `./isyntax_example` for CMake):
-
-```bash
-builddir/isyntax_example FILE                              # metadata + levels
-builddir/isyntax_example FILE <level> <tile_x> <tile_y> out.png
-builddir/isyntax_example FILE label label.jpg              # and: macro macro.jpg
-builddir/isyntax-to-tiff FILE out.tif --compression LZW    # lossless; JPEG is lossy, do not use it for comparisons
-```
-
-**Step 3: tell Claude the run folder**, e.g. "C decoder output is in $SOURCEROOT/c_decoder_output/20261125_101500_meson-default_1". Claude will run
-
-```bash
-.venv/bin/python3 -I tools/v1_analysis/compare_c_tiles.py <run_folder> ../c_decoder_output/reference_numpy
-```
-
-which, for every level 0 tile, finds the pixel offset between the C tile and the numpy planes, and reports the percentage of identical RGB pixels under the floor and truncating roundings. Expected: about 100% for the variant that matches the build's colour path (and about 35% for the other), with a best offset of (dx=-1, dy=-1) relative to the script's prediction. **Measured (run 20261125_141312_cmake-native, 7 level 0 tiles, all 100.00% identical under the floor path):** the real mapping is `valid column = 256*tx + j - 189` (padded column `256*tx + j`, no `+1`); the script's prediction `+ 1` was off by one and `compare_c_tiles.py` searches around it. The level 2, 3 and 5 tiles and the label/macro images are kept for later checks (level 5 shows the slide at 1/32 resolution; the macro image is the scanner thumbnail).
-
-**Measured results (2026-11-25, both runs in `../c_decoder_output/`):** `20261125_141312_cmake-native_1` matches the numpy reconstruction 100.00% under the floor (`>>1`) path and `20261125_142012_meson-default_1` matches 100.00% under the truncating (`/2`) path, on all 7 level 0 tiles (best offset (-1,-1) in both). Comparing the two C runs directly, 62-68% of pixels differ in busy level 0 tiles (RGB difference 0 to 2), 29% in the tile at the edge of the scanned area, 2% in blank-glass level 5 tiles; this reproduces the 64.5% predicted from the numpy planes. So the two build systems really do give different pixels, and the finding in the Build notes is confirmed on C output. `20261125_142126_meson-ssse3_1` (Meson with `-mssse3`) also matches 100.00% under the floor path on all 7 level 0 tiles, and all its 21 tile PNGs plus label.jpg and macro.jpg are byte-identical to the cmake-native run: so the colour path is decided by `__SSSE3__` alone, and the other CMake/Meson differences (`-march=native`, AVX2 lifting) change no output byte. Only level 0 tiles were checked against numpy; level 2, 3, 5 and label/macro are kept but unchecked.
-
-**Rules.** Keep every run folder (they are small without the TIFF). Never edit the input file or the decoder to produce output; if you change the code, say so in the message, because `RUN.txt` records the git commit and the number of dirty `src/` files. `RUN.txt` must stay with the images: the build variant is the key to interpreting any pixel difference. If a build step fails (for example `meson` or `libtiff` missing; the TIFF tool is only built when libtiff is found), the log is in the terminal; `isyntax_example` alone is enough for everything above.
+Claude's sessions cannot execute compiled binaries: **the user runs the C decoder in a terminal** (`tools/run_c_decoder.sh <meson-default|meson-ssse3|cmake-native> [file]`), stores output under `$SOURCEROOT/c_decoder_output/<timestamp>_<variant>_<file>/` (with `RUN.txt` recording build variant and flags), and tells Claude the run folder. Claude then compares it with the numpy reconstruction via `.venv/bin/python3 -I tools/v1_analysis/compare_c_tiles.py <run_folder> ../c_decoder_output/reference_numpy`. Never edit the input or the decoder to produce output. Full procedure, tile list and measured results: [docs/Running_C_Decoder_Claude.md](docs/Running_C_Decoder_Claude.md).
 
 ## Source map (`src/`)
 
-**Line numbers.** `src/isyntax/*.c` and `isyntax.h` now carry detailed explanatory comments (381 lines added, comments only; the code is token-for-token identical to commit `92471db` once comments are stripped, checked with `gcc -fpreprocessed -dD -E -P`). All `isyntax.c:NNNN` / `isyntax_dwt.c:NNN` references in this file and in the companion documents were written **before** that and refer to commit `92471db`. To see the code at those line numbers use `git show 92471db:src/isyntax/isyntax.c | sed -n 2551,2560p`; in the working tree search for the function name instead (the long description of the Hulsken decoder sits directly above `isyntax_hulsken_decompress`, the format and geometry notes at the top of `isyntax.h`).
+**Line numbers.** This file refers to functions, not line numbers. `src/isyntax/*.c` and `isyntax.h` carry detailed explanatory comments (comments only; code identical to commit `92471db`, see the identity check under Conventions). The companion `docs/*.md` files may still cite `isyntax.c:NNNN` from commit `92471db`: view those with `git show 92471db:src/isyntax/isyntax.c | sed -n 2551,2560p`. In the working tree search for the function name (the Hulsken description sits above `isyntax_hulsken_decompress`, format and geometry notes at the top of `isyntax.h`).
 
 | File | Role |
 |---|---|
@@ -167,16 +106,16 @@ which, for every level 0 tile, finds the pixel offset between the C tile and the
 XML header (FIC) | EOT "\r\n\x04" | [Seektable] | Codeblocks
 ```
 
-- `isyntax_open` (`isyntax.c:3110`) reads 1 MB chunks and scans for `\x04` to find the end of the XML. The XML is parsed incrementally with `yxml`.
+- `isyntax_open` reads 1 MB chunks and scans for `\x04` to find the end of the XML. The XML is parsed incrementally with `yxml`.
 - Data model version: `<100` is iSyntax v1 (block header table, `UFS_IMAGE_BLOCK_HEADER_TABLE` 0x2014, base64 DICOM-tagged records; this is the only layout Philips' Python/MATLAB samples understand). `>=100` is v2 (cluster header templates, cluster header table 0x201f, valid-data envelopes), which is documented only by this repo's C code and the sample FICs. All six sample FICs are 100.4. The one real file, `iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax`, is v1 (5.0); its seektable and the v2 table of `1.fic` agree on all 33,867 blocks.
 - Image types in one file: `MACROIMAGE`, `LABELIMAGE` (base64 JPEG) and `WSI` (wavelet pyramid).
 - Dimensions are 5-D: `x, y, color(Y/Co/Cg), scale(0-8), waveletcoeff(LL/LH/HL/HH)`. A block header template gives a codeblock's `block_width/height` (128), `color`, `scale`, and `waveletcoeff` (1 = LL; 3 = HL+LH+HH).
-- `PER_LEVEL_PADDING = 3`. Level-0 padding is `(3 << level_count) - 3` per side. Image width is padded width minus 2×padding (`isyntax.c:690`).
-- **Codeblock** = one color × scale × tile position. A `coefficient==1` block carries 3 subbands (H); `coefficient==0` is the LL block, which exists only at the top scales. Codeblocks are grouped in **chunks** spanning up to 3 scales (e.g. levels 6,7,8). See the example table at `isyntax.c:2435`. Blocks of size ≤ 8 bytes are empty and decode to zeros.
-- Color is **YCoCg** (Y, Co, Cg). Reconstruction is at `isyntax.c:1663`.
-- `UFS_IMAGE_BLOCK_COMPRESSION_METHOD` (0x200F): 16 → compressor v1, 19 → v2 (`isyntax.c:727`).
+- `PER_LEVEL_PADDING = 3`. Level-0 padding is `(3 << level_count) - 3` per side. Image width is padded width minus 2×padding (`isyntax_open`, the `level_count` / `max_scale` assignment).
+- **Codeblock** = one color × scale × tile position. A `coefficient==1` block carries 3 subbands (H); `coefficient==0` is the LL block, which exists only at the top scales. Codeblocks are grouped in **chunks** spanning up to 3 scales (e.g. levels 6,7,8). See the example codeblock-order table (search "Example codeblock order"). Blocks of size ≤ 8 bytes are empty and decode to zeros.
+- Color is **YCoCg** (Y, Co, Cg). Reconstruction is `ycocg_to_rgb` (scalar) and its SIMD counterparts.
+- `UFS_IMAGE_BLOCK_COMPRESSION_METHOD` (0x200F): 16 → compressor v1, 19 → v2 (`isyntax_open`, `case 0x200F`).
 
-## Hulsken decoder: `isyntax_hulsken_decompress` (`isyntax.c:2551`)
+## Hulsken decoder: `isyntax_hulsken_decompress`
 
 Per-codeblock pipeline, all little-endian and LSB-first:
 
@@ -192,7 +131,7 @@ Per-codeblock pipeline, all little-endian and LSB-first:
 4. **Bitmask**: bit `i` says whether bitplane `i` of that coefficient is present at all. Absent planes are all-zero and are not stored. In v1 the masks are at the end of the decompressed data when planes are missing. In v2 they are in the header.
    - v1 plane order per coefficient: `bit0 = sign`, then LSB→MSB (`shift = i-1`).
    - v2 plane order: sign, then MSB→LSB, interleaved across the coefficients (`shift = 15-i`).
-5. **Unpack** bitplanes into `u16` words (SIMD bit-spread at `isyntax.c:2994`), reorder 16 consecutive values into 4×4 areas then raster rows (`isyntax.c:3014`). Each bitplane byte is one 4×2 area (the webinar's "symbol"), so 16 consecutive values (two bytes) form a 4×4 area. The "snake" order is not visible in the code, which copies rows without reversing them. See docs/Third_Party_Documentation.md section 2.4, then convert **sign-magnitude → two's complement** (bit 15 = sign).
+5. **Unpack** bitplanes into `u16` words (SIMD bit-spread, the `0x8040201008040201` multiply in `isyntax_hulsken_decompress`), reorder 16 consecutive values into 4×4 areas then raster rows (the "Reshuffle 4x2 snake-order" loop). Each bitplane byte is one 4×2 area (the webinar's "symbol"), so 16 consecutive values (two bytes) form a 4×4 area. The "snake" order is not visible in the code, which copies rows without reversing them. See docs/Third_Party_Documentation.md section 2.4, then convert **sign-magnitude → two's complement** (bit 15 = sign).
 
 Output is `coeff_count × w × h` `i16` values. In `coeff_h`, order is HL, LH, HH (offsets 0, +stride, +2·stride).
 
@@ -204,14 +143,14 @@ Output is `coeff_count × w × h` `i16` values. In `coeff_h`, order is HL, LH, H
   `s[n] = even − ((d[n-1]+d[n]+2) >> 2)`, then `odd' = d[n] + ((s[n]+s[n+1]) >> 1)`.
   Boundary cases use symmetric extension (see `isyntax_dwt.c` `cas0/cas1`).
 - iSyntax always uses `cas = 1`: the low band is at odd positions, which differs from the usual JPEG 2000 tile layout. SIMD processes 8 columns (SSE2) or 16 (AVX2) at once for 16-bit.
-- `isyntax_idwt` (`isyntax.c:1821`) takes a `2Q×2Q` buffer laid out as `LL | HL / LH | HH`. It runs rows first, then columns.
-- `isyntax_idwt_tile_for_color_channel` (`isyntax.c:1971`) builds that buffer for one tile and one color:
+- `isyntax_idwt` takes a `2Q×2Q` buffer laid out as `LL | HL / LH | HH`. It runs rows first, then columns.
+- `isyntax_idwt_tile_for_color_channel` builds that buffer for one tile and one color:
   - Quadrant size is `block + 4 + 4` (`ISYNTAX_IDWT_PAD_L/R`). Margins are copied from the **8 neighboring tiles**, which is why neighbor tiles must be loaded.
   - Missing H coefficients are filled with a zero "black" block. Missing LL is filled with a constant.
   - The valid output starts at pixel `ISYNTAX_IDWT_FIRST_VALID_PIXEL = 7`. The result is a `2·block` tile (256 px for 128 blocks).
-  - Each IDWT output is split into 4 child tiles (`isyntax.c:2330`). These become the **LL input of the next finer scale**. Scale 0 is full resolution and the pyramid is built top-down from `max_scale`.
+  - Each IDWT output is split into 4 child tiles (search `child_top_right`). These become the **LL input of the next finer scale**. Scale 0 is full resolution and the pyramid is built top-down from `max_scale`.
 - Quirks to keep in mind:
-  - After the IDWT, the **Y channel is converted to an absolute value** (`isyntax.c:2399`). Co and Cg stay signed. Measured on the real file ([Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md) §9): Y never goes negative (range 48 to 257), so this step changes nothing on that slide.
+  - After the IDWT, the **Y channel is converted to an absolute value** (`signed_magnitude_to_absolute_value_16_block`). Co and Cg stay signed. Measured on the real file ([Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md) §9): Y never goes negative (range 48 to 257), so this step changes nothing on that slide.
   - The scalar `ycocg_to_rgb` uses `/2` (truncation) and clamps only at the top (`ATMOST(255, ...)`); the SIMD paths use `>>1` (floor) and saturate both ends. **Measured on the real file: 64.5% of pixels differ between the two roundings (R and B by 0-2 levels, G by 0-1)**, so which path runs decides most pixels. No pixel went below 0 on that slide, so the missing lower clamp did not matter there. See [Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md) §9.1.
 
 ## Companion documents
