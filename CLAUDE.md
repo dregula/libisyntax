@@ -224,7 +224,7 @@ All project markdown except this file lives in [docs/](docs/) (including `docs/R
 - [Image_Format_Code_Samples_Claude.md](docs/Image_Format_Code_Samples_Claude.md): review of Philips' Python and MATLAB for reading the file (`/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ImageFormatCodeSamples`). It covers the v1 layout only and cannot read the v2 sample headers past the metadata step. The C code's block-ID logic is a port of it.
 - [Viewing_Code_Samples_Claude.md](docs/Viewing_Code_Samples_Claude.md): review of Philips' CLAHE and sharpening reference (display post-processing; not decoding). libisyntax does none of it. All its constants are hard-coded: 40 px regions, 256 bins, clip limit 7 per bin, sharpening gain 2.0 halved per level.
 - [Third_Party_Documentation.md](docs/Third_Party_Documentation.md): review of the Philips specs, papers and earlier AI notes, with discrepancies and gaps. Read its section 5 for known issues in this code (swapped arguments in `isyntax_is_parent_tile_missing`, scalar YCoCg path rounding and clamping).
-- [Review_Decisions.md](docs/Review_Decisions.md): the owner's decisions and visual review findings (SlideScape A/B testing, ICC profiles, tile omission, CLAHE open item).
+- [Review_Decisions.md](docs/Review_Decisions.md): the owner's decisions and visual review findings (SlideScape A/B testing, ICC profiles, tile omission; decided: no CLAHE or sharpening anywhere in the transcoding pipeline).
 
 ## Conventions
 
