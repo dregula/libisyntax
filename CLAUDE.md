@@ -26,7 +26,7 @@ Prefer explaining and annotating over refactoring. Do not change decoder behavio
 
 ### Path convention
 
-The parent folder of this repository (it holds `libisyntax/`, `iSyntax_DICOM_Conversion_2026/`, `example_FIC_files_truncated_of_B64/`, `example_ISYNTAX_files/`, `c_decoder_output/`, `third_party_documentation/`, and `DpsBulk`) is written as `$SOURCEROOT`. Each developer sets that environment variable outside the repository (it is deliberately not committed). Relative paths such as `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` also work from the repo root. `DpsBulk` and `iSyntax_DICOM_Conversion_2026` are symlinks into `/mnt/Box/...` (Box over 9p: **the first read of a file can stall for about 30 s**; time-outs there are not decoder failures).
+The parent folder of this repository (it holds `libisyntax/`, `iSyntax_DICOM_Conversion_2026/`, `example_FIC_files_truncated_of_B64/`, `example_ISYNTAX_files/`, `c_decoder_output/`, `third_party_documentation/`, and `DpsBulk`) is written as `$SOURCEROOT`. Each developer sets that environment variable outside the repository (it is deliberately not committed). Relative paths such as `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` also work from the repo root. `DpsBulk` and `iSyntax_DICOM_Conversion_2026` are symlinks to bind mounts under `/srv/box_view/` (`Bulk` read-only, `iSyntax_DICOM_Conversion_2026` writable); the rest of Box is deliberately unreachable and `/mnt/Box` is empty (see [docs/WSL_Box_Mounts_Claude.md](docs/WSL_Box_Mounts_Claude.md)). Box is a 9p/drvfs mount: **the first read of a file can stall for about 30 s**; time-outs there are not decoder failures.
 
 ### Companion material (outside this repo)
 
@@ -35,7 +35,7 @@ The parent folder of this repository (it holds `libisyntax/`, `iSyntax_DICOM_Con
 | `../third_party_documentation/` | Philips iSyntax format PDF (+ markdown), Hulsken 2016 paper, patent US20180255321A1, webinar slides, earlier `*_Claude.md` notes. Check before re-deriving anything. |
 | `../example_FIC_files_truncated_of_B64/` | `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`: XML headers **without any base64** (no ICC profile, block tables, label/macro). Plain text, use `grep -a`. |
 | `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` | `1.isyntax`: one complete real file (88.9 MB, data model v1, same scan as `1.fic`). |
-| `../example_ISYNTAX_files/` (capitalised on purpose) | Local WSL copies of example `.isyntax` files per stain (so `/mnt/Box` need not be mounted). Currently `1.isyntax`; H&E, special-stain and DAB examples are to be added (see Stain survey). |
+| `../example_ISYNTAX_files/` (capitalised on purpose) | Local WSL copies of example `.isyntax` files per stain (a small local test set; Box access is not needed). Currently `1.isyntax`; H&E, special-stain and DAB examples are to be added (see Stain survey). |
 
 ## Key finding (summary): the library never uses Quantizer/Deadzone
 
