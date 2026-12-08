@@ -79,9 +79,9 @@ Stock OpenJPEG Tier-1 is the code the patched coefficient-input encoder runs (Pi
 ## 6. Reproduce
 
 ```bash
-.venv/bin/python3 -B -I tools/v1_analysis/parse_v1.py ../example_isyntax_files/N.isyntax BLOCKS.csv
-.venv/bin/python3 -B -I tools/v1_analysis/reconstruct_strips.py ../example_isyntax_files/N.isyntax BLOCKS.csv OUTDIR 64   # env JOBS=12 BAND_MB=64
-.venv/bin/python3 -B -I tools/v1_analysis/exhaustive.py ../example_isyntax_files/N.isyntax BLOCKS.csv
-.venv/bin/python3 -B -I tools/v1_analysis/stream_stats.py ../example_isyntax_files/N.isyntax BLOCKS.csv
+.venv/bin/python3 -B -I tools/v1_analysis/parse_v1.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/N.isyntax BLOCKS.csv
+.venv/bin/python3 -B -I tools/v1_analysis/reconstruct_strips.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/N.isyntax BLOCKS.csv OUTDIR 64   # env JOBS=12 BAND_MB=64
+.venv/bin/python3 -B -I tools/v1_analysis/exhaustive.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/N.isyntax BLOCKS.csv
+.venv/bin/python3 -B -I tools/v1_analysis/stream_stats.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/N.isyntax BLOCKS.csv
 .venv/bin/python3 -B -I tools/v1_analysis/tier1_profile.py FILE BLOCKS.csv ../transcoding_review OUT.csv   # per-frame sizes come from tile_stats_F256_L*.csv
 ```

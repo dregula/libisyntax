@@ -100,7 +100,7 @@ The bigger lever for a million files is not the halo strategy but Tier-1 (65 to 
 ## 7. Reproduce
 
 ```bash
-.venv/bin/python3 -B -I tools/v1_analysis/halo_strategy_footprint.py ../example_isyntax_files/N.isyntax BLOCKS.csv 256 5 4   # UNION=0 for the big files
+.venv/bin/python3 -B -I tools/v1_analysis/halo_strategy_footprint.py ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/N.isyntax BLOCKS.csv 256 5 4   # UNION=0 for the big files
 python3 -B -I tools/v1_analysis/halo_strategy_costmodel.py FOOTPRINT.log FILE_BYTES
 ```
 Logs: `$SOURCEROOT/c_decoder_output/strip_analysis/<file>/halo_strategy_footprint_F256.log`.

@@ -72,7 +72,7 @@ The first thread pool reset its "active workers" counter at the start of every j
 
 ```bash
 ninja -C build-ssse3 && tools/transcode_tests/build_strip_transcoder.sh            # needs ext/ (build_patched_openjpeg.sh) and libdcmtk-dev
-build-ssse3/isyntax_strip_transcode ../example_isyntax_files/1.isyntax --threads 16 --dicom ../c_decoder_output/dicom_out/1
+build-ssse3/isyntax_strip_transcode ../iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax --threads 16 --dicom ../c_decoder_output/dicom_out/1
 #   verification flags: --verify-every K --roundtrip --audit --oob --csv out.csv --omit -1 (no omission, fast-path study) --dump k ty tx dir
 ```
 Logs of all runs: `$SOURCEROOT/c_decoder_output/strip_analysis/<file>/cpp_*.log`.
