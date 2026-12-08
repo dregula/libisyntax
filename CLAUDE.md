@@ -35,7 +35,7 @@ The parent folder of this repository (it holds `libisyntax/`, `iSyntax_DICOM_Con
 | `../third_party_documentation/` | Philips iSyntax format PDF (+ markdown), Hulsken 2016 paper, patent US20180255321A1, webinar slides, earlier `*_Claude.md` notes. Check before re-deriving anything. |
 | `../example_FIC_files_truncated_of_B64/` | `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`: XML headers **without any base64** (no ICC profile, block tables, label/macro). Plain text, use `grep -a`. |
 | `../iSyntax_DICOM_Conversion_2026/example_isyntax_files/` | `1.isyntax`: one complete real file (88.9 MB, data model v1, same scan as `1.fic`). |
-| `../example_ISYNTAX_files/` (capitalised on purpose) | Local WSL copies of example `.isyntax` files per stain (a small local test set; Box access is not needed). Currently `1.isyntax`; H&E, special-stain and DAB examples are to be added (see Stain survey). |
+| `../example_ISYNTAX_files/` (capitalised on purpose) | Local WSL copies of example `.isyntax` files per stain (a small local test set; Box access is not needed). Currently 49 files (79 GB): 20 H&E, 20 DAB, 8 Wright-Giemsa smears (cytology), and `1.isyntax` (PAS, v1); no special stains exist in DpsBulk. Only `1.isyntax` has been analysed. Full list: [docs/Example_ISYNTAX_Files_Claude.md](docs/Example_ISYNTAX_Files_Claude.md). |
 
 ## Key finding (summary): the library never uses Quantizer/Deadzone
 
@@ -115,6 +115,7 @@ XML header (FIC) | EOT "\r\n\x04" | [Seektable] | Codeblocks
 | [Wavelet_IDWT_Claude.md](docs/Wavelet_IDWT_Claude.md) | IDWT, colour conversion, Meson vs CMake pixel differences |
 | [Running_C_Decoder_Claude.md](docs/Running_C_Decoder_Claude.md) | producing or comparing decoder output |
 | [Example_iSyntax_File_Claude.md](docs/Example_iSyntax_File_Claude.md) | facts measured on the one real file (byte layout, bitplane statistics, numpy reconstruction) |
+| [Example_ISYNTAX_Files_Claude.md](docs/Example_ISYNTAX_Files_Claude.md) | choosing a local test slide by stain (the 49 files in `../example_ISYNTAX_files`) |
 | [Example_FIC_Files_Claude.md](docs/Example_FIC_Files_Claude.md) | the six sample headers, quantizer/deadzone evidence |
 | [Philips_Compression_Code_Samples_Claude.md](docs/Philips_Compression_Code_Samples_Claude.md) | Philips' MATLAB encoder/decoder: bit-level reference for Hulsken, quantization, wavelet geometry |
 | [Image_Format_Code_Samples_Claude.md](docs/Image_Format_Code_Samples_Claude.md) | Philips' reader samples (v1 layout only; the C block-ID logic is a port) |
