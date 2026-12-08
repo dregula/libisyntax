@@ -162,6 +162,7 @@ Goal: transcode v1 iSyntax to DICOM WSI (YBR_RCT, JPEG 2000 lossless 5/3, sparse
 | [CLAHE_Sharpening_Claude.md](docs/CLAHE_Sharpening_Claude.md) | Philips CLAHE/sharpening reference (display only; libisyntax does none of it) |
 | [Colour_Spaces_Claude.md](docs/Colour_Spaces_Claude.md) | YCoCg variants (C scalar/SIMD, Philips `.m`), luma-only effect, colour matching |
 | [Third_Party_Documentation.md](docs/Third_Party_Documentation.md) | specs/papers review; section 5 lists known issues in this code |
+| [Shannon_Information_Metrics_Claude.md](docs/Shannon_Information_Metrics_Claude.md) | information loss per pipeline stage (encode, halo, colour transform, display), error-entropy metrics, plan for the SDK TIFF histograms |
 | [Review_Decisions.md](docs/Review_Decisions.md) | owner's decisions and visual review findings |
 
 ## Conventions
