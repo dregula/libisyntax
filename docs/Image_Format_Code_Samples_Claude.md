@@ -182,4 +182,4 @@ Other points:
 
 - A real **v1-layout** `.isyntax` file would let the Python scripts and the MATLAB driver run end to end, and would give codeblocks for the quantizer/deadzone mask check (Philips_Compression_Code_Samples_Claude.md §3.3).
 - A small Python port of the block-ID computation could be checked against the C code on any file that has a seektable. I can write it as a new tool file if you want.
-- `ViewingCodeSamples/` (CLAHE, sharpening) is now reviewed in [Viewing_Code_Samples_Claude.md](Viewing_Code_Samples_Claude.md).
+- `ViewingCodeSamples/` (CLAHE, sharpening) is now reviewed in [CLAHE_Sharpening_Claude.md](CLAHE_Sharpening_Claude.md).

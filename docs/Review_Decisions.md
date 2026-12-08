@@ -16,7 +16,7 @@ Decision log for the iSyntax to DICOM transcoding work. Entries are the owner's 
 
 **CLAHE and sharpening.** The owner expects pathologists to complain more about the missing CLAHE sharpening than about the small colour change. The Philips IMS web viewer offers it as a customisable setting.
 - libisyntax applies neither CLAHE nor sharpening, so its output cannot match the Philips viewer pixel for pixel (see Third_Party_Documentation.md section 2.2).
-- The header attributes for it (`DP_IMAGE_POST_PROCESSING`, `DP_SHARPNESS_GAIN_RGB24`, `DP_CLAHE_*`, 0x1014 to 0x1018) are not present in any sample FIC, so the per-slide values are unknown. Philips' reference code is reviewed in [Viewing_Code_Samples_Claude.md](Viewing_Code_Samples_Claude.md).
+- The header attributes for it (`DP_IMAGE_POST_PROCESSING`, `DP_SHARPNESS_GAIN_RGB24`, `DP_CLAHE_*`, 0x1014 to 0x1018) are not present in any sample FIC, so the per-slide values are unknown. Philips' reference code is reviewed in [CLAHE_Sharpening_Claude.md](CLAHE_Sharpening_Claude.md).
 - Sectra: no CLAHE or sharpening is documented in the PACS 28.1 conformance statement or in FDA K193054. The only tonal control listed is gamma. Undocumented is not proof of absence, so test it in the viewer.
 - **Decided: no CLAHE or other sharpening anywhere in the transcoding pipeline.** The adjustments are a personal preference and belong to the individual viewer, so the DICOM pixels stay unprocessed.
 

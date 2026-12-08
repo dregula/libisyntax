@@ -119,7 +119,8 @@ XML header (FIC) | EOT "\r\n\x04" | [Seektable] | Codeblocks
 | [Example_FIC_Files_Claude.md](docs/Example_FIC_Files_Claude.md) | the six sample headers, quantizer/deadzone evidence |
 | [Philips_Compression_Code_Samples_Claude.md](docs/Philips_Compression_Code_Samples_Claude.md) | Philips' MATLAB encoder/decoder: bit-level reference for Hulsken, quantization, wavelet geometry |
 | [Image_Format_Code_Samples_Claude.md](docs/Image_Format_Code_Samples_Claude.md) | Philips' reader samples (v1 layout only; the C block-ID logic is a port) |
-| [Viewing_Code_Samples_Claude.md](docs/Viewing_Code_Samples_Claude.md) | Philips CLAHE/sharpening reference (display only; libisyntax does none of it) |
+| [CLAHE_Sharpening_Claude.md](docs/CLAHE_Sharpening_Claude.md) | Philips CLAHE/sharpening reference (display only; libisyntax does none of it) |
+| [Colour_Spaces_Claude.md](docs/Colour_Spaces_Claude.md) | YCoCg variants (C scalar/SIMD, Philips `.m`), luma-only effect, colour matching |
 | [Third_Party_Documentation.md](docs/Third_Party_Documentation.md) | specs/papers review; section 5 lists known issues in this code |
 | [Review_Decisions.md](docs/Review_Decisions.md) | owner's decisions and visual review findings |
 

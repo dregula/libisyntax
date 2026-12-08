@@ -1,6 +1,8 @@
-# Philips viewing code samples (CLAHE and sharpening): review
+# Philips CLAHE and sharpening (viewing code samples): review
 
 Source folder: `/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/ViewingCodeSamples/` (8 `.m` files, 539 lines, Copyright 2020 Koninklijke Philips N.V.). This is the MATLAB/Octave reference for step 3 of the iSyntax pipeline, display post-processing. It is the code behind the viewing PDF (`4522 207 43951 … iSyntax image viewing.pdf`, summarised in [Third_Party_Documentation.md](Third_Party_Documentation.md) §2.2).
+
+Colour handling (YCoCg-R, bitshift, luma-only effect) is in [Colour_Spaces_Claude.md](Colour_Spaces_Claude.md).
 
 Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the codec), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (reading the file), [CLAUDE.md](../CLAUDE.md).
 
@@ -53,9 +55,7 @@ imageProcessingPipeline
 
 ## 3. Colour handling
 
-- **`rgb2ycocg.m` and `ycocg2rgb.m`** use `int16` and `bitshift(x, -1)`, with the comment "as seen in H.Malvar and G. Sullivan 2003". `ycocg2rgb` asserts that its input class is `int16` and that it has three channels. These are the **viewing** versions; the compression folder has different files that use `fix()` (Philips_Compression_Code_Samples_Claude.md §6). How `bitshift` treats negative `int16` in Octave or MATLAB is unverified.
-- **CLAHE changes only the luma Y**, and it leaves Co and Cg as they were. Because the YCoCg-R inverse is `tmp = Y − (Cg>>1); G = Cg + tmp; B = tmp − (Co>>1); R = B + Co`, a new luma `Y'` adds **the same amount `Y' − Y`** to R, G and B **[derived]**, before the final saturation to `uint8`. So the enhancement is a luminance shift with chroma preserved, as the PDF says ("hue and saturation unchanged").
-- **The cast back to `uint8` saturates** (MATLAB and Octave integer casts clamp to 0..255). That is where out-of-range results become clamped.
+Moved to [Colour_Spaces_Claude.md](Colour_Spaces_Claude.md). In short: CLAHE changes only luma Y, which shifts R, G and B equally; the viewing `.m` files use `bitshift(·,-1)`.
 
 ## 4. CLAHE in detail
 
@@ -161,5 +161,5 @@ A short Python script **[derived]**:
 
 1. Do the header attributes 0x1015–0x1018 carry the values hard-coded here (2.0, 1.2, 256, 40) in real files? None of the sample headers has them. A newer or different scanner file might.
 2. Which `applyHistogramMap` is the canonical one: the PDF (no `−1`) or the `.m` file (`−1`)? Running both on a test patch would settle it, and would show whether the interior and cropped result differs at all. This needs Octave.
-3. Exact semantics of `bitshift(·, −1)` on negative `int16` in Octave and MATLAB, which decides how the viewing colour transform rounds (Philips_Compression_Code_Samples_Claude.md §6).
+3. (`bitshift` semantics: see [Colour_Spaces_Claude.md](Colour_Spaces_Claude.md) §4.)
 4. Whether any production viewer applies CLAHE and sharpening **per tile** (each tile padded and extracted on its own 40 px grid) or per larger patch. The reference only shows the patch function. This affects visible seams between tiles.
