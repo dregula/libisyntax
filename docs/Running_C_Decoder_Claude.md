@@ -2,7 +2,7 @@ Moved out of [CLAUDE.md](../CLAUDE.md). All commands run from the repository roo
 
 # Running the C decoder and storing its output for Claude
 
-**Who runs what.** Claude's own sessions cannot execute compiled binaries (the permission system blocked it twice; do not try to work around that). So **you run the C decoder in a normal terminal, store the output in the folder below, and tell Claude the run folder**. Claude then reads the files (PNG, JPEG, logs, checksums) and compares them with the independent numpy reconstruction. Claude *can* run Python (`.venv/bin/python3 -I`, numpy 2.5) and the read-only tools in `tools/v1_analysis/`.
+**Who runs what.** In some earlier sessions the permission system blocked Claude from executing compiled binaries (CLAUDE.md of 2026-11-24 recorded "blocked twice"). Whether it is blocked depends on the permission mode and settings in effect: on 2026-12-07 a session ran `isyntax_example` successfully. Try it; if the permission system blocks it, do not work around the block, ask the user to run it. When it is blocked, **you run the C decoder in a normal terminal, store the output in the folder below, and tell Claude the run folder**. Claude then reads the files (PNG, JPEG, logs, checksums) and compares them with the independent numpy reconstruction. Claude *can* run Python (`.venv/bin/python3 -I`, numpy 2.5) and the read-only tools in `tools/v1_analysis/`.
 
 **Where the output goes** (outside the repository, next to the other example folders; override with `C_DECODER_OUTPUT`):
 
