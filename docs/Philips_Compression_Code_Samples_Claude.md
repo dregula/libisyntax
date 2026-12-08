@@ -9,7 +9,7 @@ Source folder: `/mnt/d/Whole_Slide/iSyntax_Reference_Implementation/CompressionC
 - **Nothing was executed.** No Octave or MATLAB is installed. Everything is from reading the code, plus one hand-derived check (section 5.3) that I ran as a short Python script.
 - **This is the encoder as well as the decoder.** Unlike libisyntax, the folder contains the whole compression path. That is what lets you answer goal 4 (how Quantizer and Deadzone reach the bitplanes) from Philips' own code rather than inference.
 - **Container caveat.** `compressimage.m` / `decompressimage.m` write a simple test container, **not** the iSyntax file format (section 7). The codec pieces (`hulsken*`, wavelet, quantization) are the real ones.
-- **Sibling folders:** `ImageFormatCodeSamples/` is now reviewed in [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (it uses `hulskendecompress`, `wavelet2dilift`, `liftwave` and `ycocg2rgb` from this folder). `ViewingCodeSamples/` is reviewed in [Viewing_Code_Samples_Claude.md](Viewing_Code_Samples_Claude.md) (the two colour files there are the ones discussed in section 6).
+- **Sibling folders:** `ImageFormatCodeSamples/` is now reviewed in [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (it uses `hulskendecompress`, `wavelet2dilift`, `liftwave` and `ycocg2rgb` from this folder). `ViewingCodeSamples/` is reviewed in [CLAHE_Sharpening_Claude.md](CLAHE_Sharpening_Claude.md) (the two colour files there are the ones discussed in section 6).
 - **Licence.** Philips permits redistribution of the source with its copyright notice and disclaimer. I quote only short lines here.
 
 ## 1. Main findings
@@ -101,7 +101,7 @@ Predicted mask content per setting. The numbering is the compressor-v1 mask: bit
 | Co/Cg, level 2 and above | (0, 0) | none | 1 |
 | LL (all colours) | none | none | n/a |
 
-Status: derived from the algorithm **[M]**, and **now verified on real codeblocks**: in `example_isyntax_files/1.isyntax` all 33,867 blocks decode and none violates the table (see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §3). The smallest nonzero coefficient per group equals the deadzone (2, 16, 8) and every value is a multiple of `2^Q`.
+Status: derived from the algorithm **[M]**, and **now verified on real codeblocks**: in `iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax` all 33,867 blocks decode and none violates the table (see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §3). The smallest nonzero coefficient per group equals the deadzone (2, 16, 8) and every value is a multiple of `2^Q`.
 
 Two further observations:
 
@@ -291,4 +291,4 @@ These do not change the findings, but they matter if you port or run the files.
 - I updated [CLAUDE.md](../CLAUDE.md) (key finding and open questions), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) (section 6 and the open questions) and [Third_Party_Documentation.md](Third_Party_Documentation.md) (sections 3.4, 5.1 and the gaps table) to reflect section 3.4 and section 6 of this file.
 - **Best next test:** take one real `.isyntax` file, decode a level-0 chroma codeblock, and confirm mask bits 1–4 are clear (and bit 1 for Y level 0). A small C tool using `isyntax_hulsken_decompress` would do it, in a new file as `CLAUDE.md` requires.
 - **Alternative without real data:** port `quantanddeadzone.m` and `bitserialize4x2.m` to Python (a few dozen lines), push random Laplacian coefficients through them, and check the predicted masks. Python 3 is available here; Octave is not.
-- **Folder review status:** all three Philips sample folders are now reviewed ([Viewing_Code_Samples_Claude.md](Viewing_Code_Samples_Claude.md) for CLAHE and sharpening). See [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) for the file-format side, including a confirmation from `decompress_block.m` that the reference decoder cannot read the 8-byte empty blocks that real files contain (this note's section 4.6).
+- **Folder review status:** all three Philips sample folders are now reviewed ([CLAHE_Sharpening_Claude.md](CLAHE_Sharpening_Claude.md) for CLAHE and sharpening). See [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) for the file-format side, including a confirmation from `decompress_block.m` that the reference decoder cannot read the 8-byte empty blocks that real files contain (this note's section 4.6).

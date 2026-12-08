@@ -172,7 +172,7 @@ Other points:
 
 ## 6. Open questions
 
-1. ~~Does a v1 sample file exist that these scripts can read?~~ **Resolved:** `example_isyntax_files/1.isyntax` is a real v1 file (5.0), and the Philips Python reads it correctly (see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §2). `1.fic` is its v2 (100.4) counterpart. Original text: The earlier chat described `1.txt` as "the smallest, version-1 reference file", but `1.fic` here is interface version 100.4 and has no block header table, so the Philips Python cannot read it past the metadata step. Either that SDK file is a different file, or "version-1" meant something else (compressor v1 is true of all six samples). Worth checking which header a real v1-data-model file carries.
+1. ~~Does a v1 sample file exist that these scripts can read?~~ **Resolved:** `iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax` is a real v1 file (5.0), and the Philips Python reads it correctly (see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §2). `1.fic` is its v2 (100.4) counterpart. Original text: The earlier chat described `1.txt` as "the smallest, version-1 reference file", but `1.fic` here is interface version 100.4 and has no block header table, so the Philips Python cannot read it past the metadata step. Either that SDK file is a different file, or "version-1" meant something else (compressor v1 is true of all six samples). Worth checking which header a real v1-data-model file carries.
 2. **How does Philips' own reference code read the v2 layout** (cluster table, envelopes)? Nothing in either sample folder does. The C code is the only description.
 3. **Does the shipped MATLAB driver run at all?** (The geometry it implements is confirmed: an independent numpy reconstruction of the real v1 file using the same coordinates gives a clean image, see [Example_iSyntax_File_Claude.md](Example_iSyntax_File_Claude.md) §9. The LL stitching bug is separate.) Original question: The LL stitching TODO suggests not. Running it needs Octave or MATLAB and a v1 file.
 4. **Grid-size basis** (padded vs unpadded width) in `generate_struct.m` vs the Python: harmless on the samples, latent in general.
@@ -182,4 +182,4 @@ Other points:
 
 - A real **v1-layout** `.isyntax` file would let the Python scripts and the MATLAB driver run end to end, and would give codeblocks for the quantizer/deadzone mask check (Philips_Compression_Code_Samples_Claude.md §3.3).
 - A small Python port of the block-ID computation could be checked against the C code on any file that has a seektable. I can write it as a new tool file if you want.
-- `ViewingCodeSamples/` (CLAHE, sharpening) is now reviewed in [Viewing_Code_Samples_Claude.md](Viewing_Code_Samples_Claude.md).
+- `ViewingCodeSamples/` (CLAHE, sharpening) is now reviewed in [CLAHE_Sharpening_Claude.md](CLAHE_Sharpening_Claude.md).

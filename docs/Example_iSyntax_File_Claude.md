@@ -1,6 +1,6 @@
-# Example iSyntax file (`example_isyntax_files/1.isyntax`): analysis
+# Example iSyntax file (`iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax`): analysis
 
-File: `$SOURCEROOT/example_isyntax_files/1.isyntax`, 88,928,078 bytes, dated 2020-05-11. This is the first real file with codeblocks, so it is the first time the Quantizer/Deadzone predictions in the earlier documents could be tested on data. Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the algorithm), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) (the sample headers), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (Philips' file reader), [CLAUDE.md](../CLAUDE.md).
+File: `$SOURCEROOT/iSyntax_DICOM_Conversion_2026/example_isyntax_files/1.isyntax`, 88,928,078 bytes, dated 2020-05-11. This is the first real file with codeblocks, so it is the first time the Quantizer/Deadzone predictions in the earlier documents could be tested on data. Companions: [Philips_Compression_Code_Samples_Claude.md](Philips_Compression_Code_Samples_Claude.md) (the algorithm), [Example_FIC_Files_Claude.md](Example_FIC_Files_Claude.md) (the sample headers), [Image_Format_Code_Samples_Claude.md](Image_Format_Code_Samples_Claude.md) (Philips' file reader), [CLAUDE.md](../CLAUDE.md).
 
 **Evidence labels:** **[ran]** = I executed it; **[derived]** = computed from the results; **[inferred]** = deduction. Scripts are in [tools/v1_analysis/](../tools/v1_analysis/). Nothing was written next to your file, and the decoder in `src/` was not touched.
 

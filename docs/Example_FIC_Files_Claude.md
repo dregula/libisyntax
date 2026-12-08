@@ -1,6 +1,6 @@
 # Example FIC headers: analysis
 
-Companion to [CLAUDE.md](../CLAUDE.md). It covers the six sample iSyntax XML headers ("FIC") in `../example_FIC_files/`: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`.
+Companion to [CLAUDE.md](../CLAUDE.md). It covers the six sample iSyntax XML headers ("FIC") in `../example_FIC_files_truncated_of_B64/`: `1.fic 2.fic 4.fic 9.fic 10.fic PAS.fic`.
 
 **Evidence labels** used throughout:
 
@@ -309,6 +309,6 @@ Highest-scale LL blocks are 12 per colour in file 1 and PAS, 9 per colour in 9, 
 - Useful one-liners on the raw files (they are text, so use `grep -a`):
 
 ```bash
-grep -a 'Element="0x101[bc]"' ../example_FIC_files/1.fic      # quantizer / deadzone
-grep -a 'PIM_DP_IMAGE_TYPE\|NUMBER_OF_BLOCKS' ../example_FIC_files/*.fic
+grep -a 'Element="0x101[bc]"' ../example_FIC_files_truncated_of_B64/1.fic      # quantizer / deadzone
+grep -a 'PIM_DP_IMAGE_TYPE\|NUMBER_OF_BLOCKS' ../example_FIC_files_truncated_of_B64/*.fic
 ```
