@@ -1,6 +1,5 @@
 cmake-build*/
 .idea/
-.claude/
 release/
 build/
 builddir/
@@ -17,6 +16,7 @@ reconfigure/
 *.ini
 *.isyntax
 *.json
+!.claude/settings.json
 *.xml
 
 .vscode/settings.json
@@ -32,3 +32,8 @@ __pycache__/
 .ripgreprc
 .zprofile
 .gitmodules
+
+# Claude Code — machine-local overrides & personal notes
+.claude/settings.local.json
+.claude/*.local.md
+CLAUDE.local.md

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schemastore.org",
+  "permissions": {
+    "additionalDirectories": [
+          "../example_ISYNTAX_files",
+	  "../example_FIC_files_truncated_of_B64"
+    ]
+  }
+}
