@@ -1,6 +1,6 @@
-# JPEG 2000 comparison and "jaggies" metrics (blocking, edge-local error, spatial Delta E, 400 % montages)
+# JPEG 2000 comparison, "jaggies" metrics (blocking, edge-local error, spatial Delta E, 400 % montages), smoothing test and 256-px tile seams
 
-Tools: [jp2k_baseline_test.py](../tools/v1_analysis/jp2k_baseline_test.py), [jaggies_metrics.py](../tools/v1_analysis/jaggies_metrics.py) (new, read-only on the TIFFs). Same Huron crops (3 tissue + 1 glass, 4096 x 4096) as [JPEG_Baseline_Comparison_Claude.md](JPEG_Baseline_Comparison_Claude.md). Run 2026-12-09. Raw output: `../c_decoder_output/forward_encode_20261209/{jp2k_s10,jp2k_s2,jag_s10,jag_s2}/` (`report.txt`, `errors.csv` / `jaggies.csv`, `montage_*.png`).
+Tools: [jp2k_baseline_test.py](../tools/v1_analysis/jp2k_baseline_test.py), [jaggies_metrics.py](../tools/v1_analysis/jaggies_metrics.py), [seam_test.py](../tools/v1_analysis/seam_test.py) (new, read-only on the TIFFs). Same Huron crops (3 tissue + 1 glass, 4096 x 4096) as [JPEG_Baseline_Comparison_Claude.md](JPEG_Baseline_Comparison_Claude.md). Run 2026-12-09. Raw output (CSV and reports): `../c_decoder_output/forward_encode_20261209/{jp2k_s10,jp2k_s2,jag_s10,jag_s2,jag_s10_blur1.0,seam_s10,seam_s2}/` (`report.txt`, `errors.csv` / `jaggies.csv` / `seams.csv`). **All montage PNGs are in the Box folder `iSyntax_DICOM_Conversion_2026/jaggies_montages_20261209/` (subfolders `jag_s10`, `jag_s2`, `jag_s10_blur1.0`, `seam_s10`, `seam_s2`; README.txt there lists the row order).**
 
 **Evidence labels:** **verified** = measured here; **hypothesis** = untested. The metric definitions are mine (the cited literature measures are related, not reproduced).
 
@@ -48,11 +48,49 @@ Definitions: see the header of `jaggies_metrics.py`. BR = blockiness ratio (1.00
 
 Wang, Bovik and Evans blind blockiness (2002) and GBIM (Wu and Yuen) are of the kind used in item 1 (my BR is a simplified boundary-to-interior gradient ratio, normalised by the original). Ringing/blur: Marziliano et al. (2002/2004). Perceptual: S-CIELAB (Zhang and Wandell, 1997), SSIM, LPIPS. No validated pathology-specific "jaggies" metric is known to me; reader studies are the usual evidence. **Not done:** ringing/mosquito-noise metric, SSIM/LPIPS, the published S-CIELAB filters (mine are Gaussians with sigma 0.6 / 1.2 / 2.4 px, a hypothesis-level stand-in), the pipeline variant D (Q2 plus wavelet-domain conversion; it adds a near-uniform bias and no spatial structure, so I expect the Q2 row, but that is untested), blind tests on real Philips tiles, and a reader study.
 
+## 4. Does a smoothing filter at the scanner change the edge error? Yes (verified, Slide10 only)
+
+"Edge" in section 2 means image-content edges (the 5 % of pixels with the largest Sobel luma gradient of the reference: nuclear outlines, fibres), not tile or frame edges. The test: each tissue crop was Gaussian-smoothed (sigma 1.0 px) **before** coding, and the smoothed crop was the reference (`jaggies_metrics.py ... 4096 3 1.0`; output `jag_s10_blur1.0/`). Tissue means, unsmoothed -> smoothed:
+
+| Codec | Edge rms | Edge luma p99 / max | Luma blocking BR | Spatial Delta E mean |
+|---|---|---|---|---|
+| JPEG Q90 4:4:4 | 2.92 -> 1.47 | 5.3 / 13 -> 2.3 / 5 | 1.27 -> 1.27 | 0.42 -> 0.34 |
+| JPEG Q90 4:2:0 | 3.72 -> 2.22 | 5.4 / 12 -> 2.3 / 5 | 1.27 -> 1.27 | 0.84 -> 0.71 |
+| JPEG 2000 12:1 | 2.04 -> 0.64 | 2.9 / 7 -> 1.0 / 2 | 1.00 -> 1.00 | 0.35 -> 0.13 |
+| Philips Q2 | 2.53 -> 1.60 | 3.2 / 7 -> 2.6 / 5 | 1.00 -> 0.98 | 0.60 -> 0.46 |
+
+- **Confirmed:** the edge error roughly halves (JPEG) or falls by two thirds (JPEG 2000) with 1 px smoothing; the largest edge errors fall from 12 to 16 levels to 5 to 7. Any smoothing, sharpening or denoising in the scanner, or optics that are softer than the Huron's, changes this metric strongly, so absolute values are not transferable to Philips slides.
+- **Not changed:** the blocking ratio is normalised by the original's own gradients and stays at 1.27 (Q90): the block structure is still there, only its absolute amplitude is smaller (I did not measure the amplitude). Chroma blocking was also unchanged (2.16 -> 2.27).
+- Philips Q2 changes least because its error is mainly the removed fine-scale chroma and luma, not edge ringing.
+- The Huron's own optics and any processing it applies are unknown; I did not test sharpening (unsharp mask would raise the edge error).
+
+## 5. Tile seams at 256 x 256 (verified, both slides; `seam_test.py`, output `seam_s10/`, `seam_s2/`)
+
+Each 256 x 256 tile of the uncompressed region (3840 x 3840, on the frame grid the transcoder needs) is coded independently. Slide10 | Slide2, mean of three tissue crops. "Seam gradient ratio" = the luma step across a tile boundary relative to steps elsewhere, divided by the same ratio in the original (1.00 = no seam; control line at an interior position in brackets). "Boundary error ratio" = rms error in the pixel column next to a boundary divided by the error in tile interiors.
+
+| Codec, every tile coded alone | Boundary error ratio (d = 0) | Seam gradient ratio (control) | Mean-error step across boundary, luma / chroma (interior values) |
+|---|---|---|---|
+| JPEG Q90 4:4:4 | 1.00 \| 1.01 | 1.22 \| 1.19 (0.97) | 0.03 / 0.08 (0.03 / 0.08) |
+| JPEG Q90 4:2:0 | 1.06 \| 1.06 | 1.23 \| 1.19 (0.96) | 0.04 / 0.17 (0.04 / 0.19) |
+| JPEG 2000 lossy 12:1 | **1.20 \| 1.22** | **1.22 \| 1.22** (1.00) | 0.05 / 0.09 (0.04 / 0.08) |
+| JPEG 2000 lossy 8:1 | **1.22 \| 1.25** | **1.08 \| 1.07** (1.00) | 0.04 / 0.07 (0.03 / 0.06) |
+| Q2 + our pipeline (variant D) | 1.00 \| 0.99 | 1.01 \| 1.01 (1.00) | 0.13 / **0.80** (0.05 / 0.20) \| 0.13 / **0.78** (0.05 / 0.20) |
+| *control:* JPEG 2000 12:1, one stream | 1.01 \| 1.01 | 1.00 \| 1.00 | 0.04 / 0.07 |
+| *control:* Q2 alone, no tiles | 0.98 \| 0.97 | 1.01 \| 1.00 | 0.04 / 0.09 |
+
+1. **Independently coded lossy JPEG 2000 tiles do have seams:** the error in the pixels next to a boundary is 20 to 25 % larger than inside, and the luma step across a boundary is 22 % (12:1) or 8 % (8:1) above the original's. The control (same codec, one stream) shows none.
+2. **JPEG's "seam" is not a tile effect.** 256 is a multiple of 8 and 16, so the tile boundary coincides with a block boundary and the 1.2 ratio is the ordinary blocking of section 2 (the 8-pixel control phase also reads high there); the boundary error ratio is 1.00 (4:4:4).
+3. **Our lossless pipeline (frames) shows no gradient seam (1.01) and no excess error at the boundary,** as expected for lossless coding of a conversion that is exact in the interior. **It does show a small chroma step between neighbouring frames:** the mean chroma error differs by about 0.8 levels (rms over boundary segments) across a frame boundary, against 0.2 inside frames; luma 0.13 against 0.05. **Hypothesis:** each frame's wavelet-domain conversion accumulates a slightly different bias (it depends on the frame's content and mirror edges), and the single chroma LL shift cancels only the average. It is under 1 level, far below the 20 to 25 % error excess of tiled lossy JPEG 2000 in terms of steps, but it is a real, regular pattern on a 256 px grid, so whether it is visible in flat regions (for example glass, large uniform stroma) should be looked at on real Philips tiles. Per-frame shift constants (computed from the frame's own bias) would remove it; not tried.
+4. **Montages** (`seam_montage_corner*_row*_col*.png`; windows are 64 x 64 px centred on a tile corner, red ticks in the margins mark the boundary, left decoded, right |error| x 8): in the one I opened (Slide10, corner at region row 2048, col 1792) I see no discontinuity by eye in any row. The 20 to 25 % boundary error excess of tiled JPEG 2000 is not visible at this zoom either.
+
+Limits: seam statistics use the Huron source (soft optics, so edge steps are small); one lossy tile setting per rate; the montage windows were chosen for edge content at corners, not for flat areas, which is where a chroma step would show.
+
 ## Rerun
 
 ```bash
 .venv/bin/python3 -B -I tools/v1_analysis/jp2k_baseline_test.py <uncompressed.tif> <outdir> [crop=4096] [ntissue=3] [specs=12,8,d42,d46]
-.venv/bin/python3 -B -I tools/v1_analysis/jaggies_metrics.py <uncompressed.tif> <outdir> [crop=4096] [ntissue=3]
+.venv/bin/python3 -B -I tools/v1_analysis/jaggies_metrics.py <uncompressed.tif> <outdir> [crop=4096] [ntissue=3] [blur_sigma_px=0]
+.venv/bin/python3 -B -I tools/v1_analysis/seam_test.py <uncompressed.tif> <outdir> [crop=4096] [ntissue=3]
 ```
 
-About 90 s and 8.5 min per slide.
+About 90 s, 8.5 min (jaggies; 100 s when run alone) and 70 s per slide.

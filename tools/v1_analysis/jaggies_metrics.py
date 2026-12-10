@@ -1,5 +1,5 @@
 # "Jaggies" metrics: blocking, edge-local error, a crude S-CIELAB-like spatial Delta E, and 400 % visual montages, for several codecs on the uncompressed Huron crops.
-#   .venv/bin/python3 -B -I tools/v1_analysis/jaggies_metrics.py <uncompressed.tif> <outdir> [crop=4096] [ntissue=3]
+#   .venv/bin/python3 -B -I tools/v1_analysis/jaggies_metrics.py <uncompressed.tif> <outdir> [crop=4096] [ntissue=3] [blur_sigma_px=0]
 # Codecs: JPEG 4:4:4 / 4:2:0 at Q80, Q90, Q95 (libjpeg via Pillow, as jpeg_baseline_test.py); JPEG 2000 lossy 12:1 and 8:1 (OpenJPEG, 9/7 + ICT, as jp2k_baseline_test.py); Philips Q2 (as encode_uncompressed_q2.py).
 # Metrics (per tissue crop, averaged in the summary):
 #  1. blockiness ratio BR = [mean |step| across 8-px block boundaries / mean |step| elsewhere] of the decoded luma, divided by the same ratio of the ORIGINAL luma (1.00 = no blocking);
@@ -48,6 +48,7 @@ def metrics(dec, ref, Lref, Bref16, Lbr, Mask, edge_sample_rng):
     de = np.sqrt(((a - b) ** 2).sum(-1)); r['sdE_mean'] = float(de.mean()); r['sdE_p99'] = float(np.percentile(de, 99)); return r
 def main():
     tif, outdir = sys.argv[1], sys.argv[2]; C = int(sys.argv[3]) if len(sys.argv) > 3 else 4096; nt = int(sys.argv[4]) if len(sys.argv) > 4 else 3
+    blur = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0     # optional: Gaussian smoothing (sigma px) applied to each crop BEFORE coding; the smoothed crop is also the reference
     os.makedirs(outdir, exist_ok=True); t0 = time.time(); log = open(os.path.join(outdir, 'report.txt'), 'w')
     def P(*a):
         s = ' '.join(str(x) for x in a); print(s, flush=True); log.write(s + '\n'); log.flush()
@@ -58,7 +59,9 @@ def main():
               ('JP2K lossy 12:1', lambda x: jp2(x, 12)), ('JP2K lossy 8:1', lambda x: jp2(x, 8)), ('Philips Q2', q2)]
     rows = []; mont = {}
     for ci, (name, y0, x0, frac) in enumerate(crops):
-        rgb = img[y0:y0 + C, x0:x0 + C]; ref = rgb.astype(np.int32); Lref = luma(ref)
+        rgb = img[y0:y0 + C, x0:x0 + C]
+        if blur > 0: rgb = np.clip(np.rint(ndi.gaussian_filter(rgb.astype(np.float64), (blur, blur, 0))), 0, 255).astype(np.uint8)
+        ref = rgb.astype(np.int32); Lref = luma(ref)
         gm = np.hypot(ndi.sobel(Lref, 0), ndi.sobel(Lref, 1)); Mask = gm >= np.percentile(gm, 95)
         Lbr = (br(Lref, 8, 0), br(Lref, 8, 3)); B16 = br(ref[..., 2] - Lref, 16, 0)
         P('\n== %s (row %d col %d)  t=%.0fs; original BR luma %.3f / control %.3f' % (name, y0, x0, time.time() - t0, *Lbr))
