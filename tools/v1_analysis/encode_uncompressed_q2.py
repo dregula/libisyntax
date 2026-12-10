@@ -48,6 +48,12 @@ def lab(rgb):
     xyz = c @ M.T / np.array([0.95047, 1.0, 1.08883]); f = np.where(xyz > 216 / 24389, np.cbrt(xyz), (24389 / 27 * xyz + 16) / 116)
     return np.stack([116 * f[:, 1] - 16, 500 * (f[:, 0] - f[:, 1]), 200 * (f[:, 1] - f[:, 2])], 1)
 
+def de76_sample(out, ref, n=1000000, seed=12345):
+    """Delta E76 (sRGB assumption) on a fixed RANDOM sample of pixels. A regular stride is biased: the quantizer error depends on the pixel phase (and JPEG on the 8 x 8
+    block phase), e.g. offsets 0,1,2,3 of a stride-4 grid gave mean Delta E 1.67, 1.36, 1.67, 1.72 on one crop against 1.69 for all pixels."""
+    o = out.reshape(-1, 3); r = ref.reshape(-1, 3); idx = np.random.default_rng(seed).integers(0, o.shape[0], min(n, o.shape[0]))
+    de = np.sqrt(((lab(o[idx]) - lab(r[idx].astype(np.int32))) ** 2).sum(1)); return float(de.mean()), float(np.percentile(de, 99)), float(de.max())
+
 def choose_crops(img, C, ntissue):
     H, W, _ = img.shape; sub = img[::16, ::16].astype(np.float32).mean(-1); glass = np.percentile(sub, 90); thr = glass - 25; rows = []
     for y in range(0, H - C + 1, C):
@@ -93,12 +99,12 @@ def main():
             E = out - rgb.astype(np.int32); ex = float((E == 0).all(-1).mean())
             for k in range(3): hist[vname][k] += np.bincount((E[..., k] + 255).ravel(), minlength=511)
             hE = [h0(E[..., k]) for k in range(3)]; jointE = h0((E[..., 0] + 511 * (E[..., 1] + 255) + 511 * 511 * (E[..., 2] + 255)))
-            sub = slice(None, None, 4); de = np.sqrt(((lab(out[sub, sub].reshape(-1, 3)) - lab(rgb[sub, sub].reshape(-1, 3).astype(np.int32))) ** 2).sum(1))
+            dem, dep, dex = de76_sample(out, rgb)
             Yerr = rec[0] - planes[0]
             err_rows.append(dict(crop=name, variant=vname, pixels=npx, exact_all_channels=ex, bias_R=float(E[..., 0].mean()), bias_G=float(E[..., 1].mean()), bias_B=float(E[..., 2].mean()),
                 rms_R=float(np.sqrt((E[..., 0] ** 2).mean())), rms_G=float(np.sqrt((E[..., 1] ** 2).mean())), rms_B=float(np.sqrt((E[..., 2] ** 2).mean())),
-                maxabs=int(np.abs(E).max()), H_E_per_channel_mean=float(np.mean(hE)), H_E_joint_bits_per_pixel=jointE, dE76_mean=float(de.mean()), dE76_p99=float(np.percentile(de, 99)),
-                dE76_max=float(de.max()), clipped_pixels=clipped, Y_rms=float(np.sqrt((Yerr.astype(np.float64) ** 2).mean())), coef_bits_before_per_px=bitsC / npx, coef_bits_after_per_px=bitsQ / npx))
+                maxabs=int(np.abs(E).max()), H_E_per_channel_mean=float(np.mean(hE)), H_E_joint_bits_per_pixel=jointE, dE76_mean=dem, dE76_p99=dep,
+                dE76_max=dex, clipped_pixels=clipped, Y_rms=float(np.sqrt((Yerr.astype(np.float64) ** 2).mean())), coef_bits_before_per_px=bitsC / npx, coef_bits_after_per_px=bitsQ / npx))
             r = err_rows[-1]
             P('  %-18s exact %.4f | bias R/G/B %+.3f %+.3f %+.3f | rms %.3f %.3f %.3f | max %d | H(E) %.3f b/ch, joint %.3f b/px | dE76 mean %.3f p99 %.2f max %.1f | coef H0 %.3f -> %.3f b/px (%.3f discarded) | clipped %d'
               % (vname, ex, r['bias_R'], r['bias_G'], r['bias_B'], r['rms_R'], r['rms_G'], r['rms_B'], r['maxabs'], r['H_E_per_channel_mean'], jointE, r['dE76_mean'], r['dE76_p99'], r['dE76_max'],

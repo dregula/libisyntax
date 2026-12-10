@@ -21,20 +21,20 @@ Tool: [tools/v1_analysis/encode_uncompressed_q2.py](../tools/v1_analysis/encode_
 | RMS error R / G / B (levels) | 2.06 / 1.83 / 2.14 | 2.10 / 1.61 / 2.07 |
 | Largest error (levels) | 18 | 19 |
 | Error entropy H(E), per channel / joint over R,G,B (bits) | 3.02 / 8.94 | 2.95 / 8.79 |
-| Delta E76, mean / 99th percentile | 1.55 / 4.85 | 1.51 / 4.33 |
+| Delta E76, mean / 99th percentile | 1.56 / 4.82 | 1.45 / 4.30 |
 | Coefficient entropy before to after (bits/pixel) | 11.55 to 3.04 | 11.16 to 3.01 |
 | Reconstructed RGB outside 0..255 before clamping | 2.8 % of pixels | 1.0 % |
 
-Delta E76 uses an sRGB assumption (no ICC profile in the files). The error is spread over about +-4 levels (pooled over all four crops of each slide; see `error_hist.csv`; for R: -2 11 %, -1 18 %, 0 21 %, +1 19 to 20 %, +2 11 to 12 %; for G the peak is 26 % at 0; for B the distribution is skewed negative, -1 holds 23 %; only 0.5 to 3 % of pixels are off by 5 or more levels); **the joint entropy is close to three times the per-channel entropy, so the three channel errors are nearly independent.** Glass crops are gentler: Q2 on Slide10 glass gives rms 1.67 / 1.28 / 1.55, Delta E76 mean 1.03, coefficient entropy 8.91 to 1.53 bits/pixel; Slide2 glass 1.69 / 1.45 / 1.65, 1.05, 9.44 to 1.91.
+Delta E76 uses an sRGB assumption (no ICC profile in the files) and a fixed random sample of 1 million pixels per crop (**a regular stride is biased:** the quantizer error depends on the pixel phase, and stride-4 grids starting at offsets 0, 1, 2, 3 gave mean Delta E 1.67, 1.36, 1.67, 1.72 on one crop against 1.69 for all pixels; the first version of this document used a stride-4 grid and was within about 0.05 of the corrected values). The error is spread over about +-4 levels (pooled over all four crops of each slide; see `error_hist.csv`; for R: -2 11 %, -1 18 %, 0 21 %, +1 19 to 20 %, +2 11 to 12 %; for G the peak is 26 % at 0; for B the distribution is skewed negative, -1 holds 23 %; only 0.5 to 3 % of pixels are off by 5 or more levels); **the joint entropy is close to three times the per-channel entropy, so the three channel errors are nearly independent.** Glass crops are gentler: Q2 on Slide10 glass gives rms 1.67 / 1.28 / 1.55, Delta E76 mean 1.03, coefficient entropy 8.91 to 1.53 bits/pixel; Slide2 glass 1.69 / 1.45 / 1.65, 1.13, 9.44 to 1.91.
 
 ## Result 2: where the loss comes from (verified)
 
 | Tissue crops | Slide10: rms R/G/B, Delta E76 mean, entropy after | Slide2: same |
 |---|---|---|
-| Q1 | 1.84 / 1.45 / 1.87, 1.47, 4.61 | 1.81 / 1.23 / 1.74, 1.43, 4.59 |
-| Q2 | 2.06 / 1.83 / 2.14, 1.55, 3.04 | 2.10 / 1.61 / 2.07, 1.51, 3.01 |
-| Q2 deadzone only | 2.05 / 1.79 / 2.11, 1.53, 3.16 | 2.07 / 1.60 / 2.00, 1.50, 3.11 |
-| Q2 quantizer only | 1.71 / 1.49 / 1.78, 1.38, 3.89 | 1.66 / 1.27 / 1.67, 1.33, 3.85 |
+| Q1 | 1.84 / 1.45 / 1.87, 1.49, 4.61 | 1.81 / 1.23 / 1.74, 1.38, 4.59 |
+| Q2 | 2.06 / 1.83 / 2.14, 1.56, 3.04 | 2.10 / 1.61 / 2.07, 1.45, 3.01 |
+| Q2 deadzone only | 2.05 / 1.79 / 2.11, 1.55, 3.16 | 2.07 / 1.60 / 2.00, 1.44, 3.11 |
+| Q2 quantizer only | 1.71 / 1.49 / 1.78, 1.31, 3.89 | 1.66 / 1.27 / 1.67, 1.18, 3.85 |
 
 - **The deadzone does almost all of the work.** Deadzone alone reproduces Q2's error to within 0.02 levels rms and removes 8.4 of the 8.5 bits per pixel that Q2 removes; the quantizer alone removes 7.7 and gives a smaller error. The two do not add: Q2's error is the deadzone's, with a little more.
 - **Q1 differs from Q2 only in the luma at scale 0 (Q2 adds Q = 1, deadzone 2 there)**: that single change moves the rms by about 0.2 to 0.4 levels and the coefficient entropy by 1.6 bits per pixel.
