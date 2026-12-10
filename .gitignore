@@ -19,6 +19,9 @@ reconfigure/
 !.claude/settings.json
 *.xml
 
+.sync.lock
+.sync.log
+
 .vscode/settings.json
 
 ext/
