@@ -40,3 +40,6 @@ __pycache__/
 .claude/settings.local.json
 .claude/*.local.md
 CLAUDE.local.md
+# Python bytecode caches
+__pycache__/
+*.pyc
