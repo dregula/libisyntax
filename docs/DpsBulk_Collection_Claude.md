@@ -2,6 +2,8 @@
 
 Tags: **[verified]** (measured here), **[open]**.
 
+See also [DPS_Databases_Claude.md](DPS_Databases_Claude.md): the 400 top-level `.isyntax` names and sizes were checked against the database `SlideImage` records (all match), and [Ancillary_Images_Claude.md](Ancillary_Images_Claude.md) for the `.blk` companion files (`../DpsBlk`).
+
 ## 1. Where it is
 
 `$SOURCEROOT/DpsBulk` is a symlink to `/mnt/Box/Donald Regula Files/DPS_decommission/Bulk` (Box Drive, 9p drvfs mount, read-only inside the sandbox). The output folder `$SOURCEROOT/DpsDICOM` points to `.../DPS_decommission/DICOM` on the same Box volume.
