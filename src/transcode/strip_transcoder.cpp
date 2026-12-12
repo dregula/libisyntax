@@ -32,6 +32,12 @@
 #include <algorithm>
 #include "libisyntax.h"
 #include "openjpeg.h"
+#ifdef WITH_OJPH                         // --htj2k: HTJ2K Tier-1 through the coefficient-input patch of OpenJPH (patches/openjph-0.26.0-coefficient-input.patch)
+#include <openjph/ojph_codestream.h>
+#include <openjph/ojph_file.h>
+#include <openjph/ojph_mem.h>
+#include <openjph/ojph_params.h>
+#endif
 #include "dicom_layer_writer.h"
 #ifndef DEFAULT_ICC
 #define DEFAULT_ICC "src/transcode/srgb_lcms.icc"
@@ -41,6 +47,9 @@ typedef int32_t i32; typedef int16_t i16; typedef int64_t i64; typedef uint64_t 
 [[noreturn]] static void die(const char* m, long a = 0, long b = 0, long c = 0) { fprintf(stderr, "FATAL: %s (%ld %ld %ld)\n", m, a, b, c); fflush(stderr); abort(); }
 static int g_edgefix = 0;                                   // coefficients beyond the stored tile grid (padded size ends exactly at a tile edge): 0 = refuse the file (default), 1 zero, 2 mirror, 3 replicate, 4 poison (test only: constant 1000, shows whether any output depends on the missing coefficients)  (--edge-fix)
 static int g_kb = 0, g_kr = 0;                              // --chroma-ll-shift kb,kr: integers added to the LL band of Cb and Cr of every coded frame (compensates the wavelet-domain rounding bias; see docs/Color_Conversion_Claude.md C5)
+static int g_cbw = 64, g_cbh = 64, g_cbsty = 0;             // --cblk W,H (code-block size, default 64x64) and --cblk-sty N (OpenJPEG cblk_sty bit flags: 1 BYPASS/lazy, 2 RESET, 4 TERMALL, 8 VSC, 16 PTERM, 32 SEGSYM): Tier-1 tuning experiments, defaults = production
+static bool g_htj2k = false, g_htj2k_rpcl = true;           // g_htj2k_rpcl: HTJ2K with RPCL progression and transfer syntax .202 (default with --htj2k); --htj2k-plain gives .201 with LRCP
+//                                 // --htj2k: encode every frame as HTJ2K lossless (DICOM .201) with OpenJPH instead of EBCOT (.90); needs a build with WITH_OJPH
 static int g_empty = 255;                                   // grey level of empty (non-scanned / non-existent) regions: 255 white (default, as SlideScape), 0 black (--empty-tile-colour black); Y = g_empty, Co = Cg = 0
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -298,9 +307,32 @@ static OPJ_SIZE_T ms_read(void* p, OPJ_SIZE_T n, void* u) { MS* m = (MS*)u; if (
 static OPJ_OFF_T ms_skip(OPJ_OFF_T n, void* u) { MS* m = (MS*)u; i64 np = (i64)m->pos + n; if (np < 0) return -1; if ((size_t)np > m->b->size()) m->b->resize(np); m->pos = np; return n; }
 static OPJ_BOOL ms_seek(OPJ_OFF_T p, void* u) { MS* m = (MS*)u; if (p < 0) return OPJ_FALSE; if ((size_t)p > m->b->size()) m->b->resize(p); m->pos = p; return OPJ_TRUE; }
 static void opj_quiet(const char*, void*) {}
+#ifdef WITH_OJPH
+// HTJ2K reversible, same parameters as the OpenJPEG route (5 decompositions, 64 x 64 blocks, one tile, RCT flag set, LRCP). The coefficient frame (Mallat layout)
+// is pushed band by band; no DWT, level shift or colour transform inside OpenJPH.
+static bool encode_frame_ht(const i32* coef3, int F, std::vector<uint8_t>& out) {
+    try {
+        ojph::codestream cs; ojph::param_siz siz = cs.access_siz();
+        siz.set_image_extent(ojph::point(F, F)); siz.set_image_offset(ojph::point(0, 0)); siz.set_tile_size(ojph::size(F, F)); siz.set_tile_offset(ojph::point(0, 0));
+        siz.set_num_components(3); for (int c = 0; c < 3; c++) siz.set_component(c, ojph::point(1, 1), 8, false);
+        ojph::param_cod cod = cs.access_cod(); cod.set_num_decomposition(5); cod.set_block_dims(64, 64); cod.set_progression_order(g_htj2k_rpcl ? "RPCL" : "LRCP"); cod.set_color_transform(true); cod.set_reversible(true);
+        cs.set_planar(false); ojph::mem_outfile mo; mo.open(1 << 16); cs.write_headers(&mo);
+        std::vector<i32> row(F);
+        for (int c = 0; c < 3; c++) { const i32* A = coef3 + (size_t)c * F * F; int n0 = F >> 5;
+            for (int y = 0; y < n0; y++) { for (int x = 0; x < n0; x++) row[x] = A[y * F + x]; cs.push_subband_row(c, 0, 0, row.data()); }
+            for (int r = 1; r <= 5; r++) { int n = F >> (6 - r);
+                for (int b = 1; b <= 3; b++) { int oy = (b >= 2) ? n : 0, ox = (b == 1 || b == 3) ? n : 0;
+                    for (int y = 0; y < n; y++) { for (int x = 0; x < n; x++) row[x] = A[(oy + y) * F + ox + x]; cs.push_subband_row(c, r, b, row.data()); } } } }
+        cs.flush(); out.assign(mo.get_data(), mo.get_data() + mo.get_used_size()); cs.close(); return true;
+    } catch (...) { return false; }
+}
+#endif
 static bool encode_frame(const i32* coef3, int F, std::vector<uint8_t>& out) {          // coef3 = 3 planes of F*F int32 (Mallat layout, colour converted, shifted)
+#ifdef WITH_OJPH
+    if (g_htj2k) return encode_frame_ht(coef3, F, out);
+#endif
     opj_cparameters_t p; opj_set_default_encoder_parameters(&p);
-    p.tcp_numlayers = 1; p.cp_disto_alloc = 1; p.tcp_rates[0] = 0; p.irreversible = 0; p.tcp_mct = 1; p.numresolution = 6; p.cblockw_init = 64; p.cblockh_init = 64; p.cod_format = 0;
+    p.tcp_numlayers = 1; p.cp_disto_alloc = 1; p.tcp_rates[0] = 0; p.irreversible = 0; p.tcp_mct = 1; p.numresolution = 6; p.cblockw_init = g_cbw; p.cblockh_init = g_cbh; p.mode = g_cbsty; p.cod_format = 0;
     opj_image_cmptparm_t cp[3]; memset(cp, 0, sizeof cp); for (int c = 0; c < 3; c++) { cp[c].dx = cp[c].dy = 1; cp[c].w = cp[c].h = F; cp[c].prec = 8; cp[c].sgnd = 0; }
     opj_image_t* im = opj_image_create(3, cp, OPJ_CLRSPC_SRGB); im->x0 = im->y0 = 0; im->x1 = im->y1 = F;
     opj_codec_t* cd = opj_create_compress(OPJ_CODEC_J2K); opj_set_error_handler(cd, opj_quiet, nullptr); opj_set_warning_handler(cd, opj_quiet, nullptr);
@@ -366,7 +398,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-fastpath") o.fastpath = false; else if (a == "--no-encode") o.encode = false; else if (a == "--verify-every") o.verify_every = atoi(nx());
         else if (a == "--roundtrip") o.roundtrip = true; else if (a == "--audit") o.audit = true; else if (a == "--oob") o.oob = true; else if (a == "--csv") o.csv = nx(); else if (a == "--prefilter") o.prefilter = atoi(nx());
         else if (a == "--max-rows") o.max_rows = atoi(nx());
-        else if (a == "--edge-fix") { std::string v = nx(); if (v == "zero") g_edgefix = 1; else if (v == "mirror") g_edgefix = 2; else if (v == "replicate") g_edgefix = 3; else if (v == "poison") g_edgefix = 4; else usage(); } else if (a == "--chroma-ll-shift") { if (sscanf(nx(), "%d,%d", &g_kb, &g_kr) != 2) usage(); } else if (a == "--empty-tile-colour") { std::string v = nx(); if (v == "white") g_empty = 255; else if (v == "black") g_empty = 0; else usage(); } else if (a == "--origin-clamp-um") o.clamp_um = atof(nx()); else if (a == "--dicom") o.dicom_dir = nx(); else if (a == "--icc") o.icc = nx();
+        else if (a == "--edge-fix") { std::string v = nx(); if (v == "zero") g_edgefix = 1; else if (v == "mirror") g_edgefix = 2; else if (v == "replicate") g_edgefix = 3; else if (v == "poison") g_edgefix = 4; else usage(); } else if (a == "--chroma-ll-shift") { if (sscanf(nx(), "%d,%d", &g_kb, &g_kr) != 2) usage(); } else if (a == "--empty-tile-colour") { std::string v = nx(); if (v == "white") g_empty = 255; else if (v == "black") g_empty = 0; else usage(); } else if (a == "--htj2k") { g_htj2k = true; } else if (a == "--htj2k-plain") { g_htj2k = true; g_htj2k_rpcl = false; } else if (a == "--cblk") { if (sscanf(nx(), "%d,%d", &g_cbw, &g_cbh) != 2) usage(); } else if (a == "--cblk-sty") g_cbsty = atoi(nx()); else if (a == "--origin-clamp-um") o.clamp_um = atof(nx()); else if (a == "--dicom") o.dicom_dir = nx(); else if (a == "--icc") o.icc = nx();
         else if (a == "--orientation") { if (sscanf(nx(), "%lf,%lf,%lf,%lf,%lf,%lf", o.orient, o.orient + 1, o.orient + 2, o.orient + 3, o.orient + 4, o.orient + 5) != 6) usage(); }
         else if (a == "--dump") { int k = atoi(nx()), ty = atoi(nx()), tx = atoi(nx()); o.dumpdir = nx(); o.dumps.push_back({k, ty, tx}); }
         else usage();
@@ -446,8 +478,8 @@ int main(int argc, char** argv) {
         double minx = std::min(0.0, oo[0] * W0) + std::min(0.0, oo[3] * H0), miny = std::min(0.0, oo[1] * W0) + std::min(0.0, oo[4] * H0);
         m.origin_x_mm = Bx - minx; m.origin_y_mm = By - miny; for (int q = 0; q < 6; q++) m.orientation[q] = o.orient[q];
         std::string base = o.file; size_t sl = base.find_last_of("/\\"); if (sl != std::string::npos) base = base.substr(sl + 1); size_t dt = base.rfind('.'); if (dt != std::string::npos) base = base.substr(0, dt);
-        m.source_name = base; m.study_uid = make_uid(base, "study"); m.series_uid = make_uid(base, "series"); m.for_uid = make_uid(base, "frame-of-reference"); m.specimen_uid = make_uid(base, "specimen"); m.dimorg_uid = make_uid(base, "dimorg");
-        m.sop_uid = make_uid(base, "sop-layer-" + std::to_string(k));
+        std::string ubase = g_htj2k ? base + (g_htj2k_rpcl ? "-htj2k-rpcl" : "-htj2k") : base; m.htj2k = g_htj2k; m.htj2k_rpcl = g_htj2k_rpcl; m.source_name = base; m.study_uid = make_uid(ubase, "study"); m.series_uid = make_uid(ubase, "series"); m.for_uid = make_uid(ubase, "frame-of-reference"); m.specimen_uid = make_uid(ubase, "specimen"); m.dimorg_uid = make_uid(ubase, "dimorg");
+        m.sop_uid = make_uid(ubase, "sop-layer-" + std::to_string(k));
         auto sv = [](const char* v, const char* d) { return std::string(v && *v ? v : d); };
         m.manufacturer = sv(libisyntax_get_manufacturer(is), "UNKNOWN"); m.model = sv(libisyntax_get_manufacturers_model_name(is), "UNKNOWN"); m.serial = sv(libisyntax_get_device_serial_number(is), "UNKNOWN");
         m.software = "libisyntax strip transcoder (fork) 0.1"; m.acquisition_datetime = sv(libisyntax_get_acquisition_datetime(is), ""); m.lossy_method = sv(libisyntax_get_lossy_image_compression_method(is), "");

@@ -79,7 +79,7 @@ bool write_layer_file(const LayerMeta& m, const std::string& out_path, const std
     { std::vector<Uint64> zero(nframes, 0); DcmOther64bitVeryLong* a = new DcmOther64bitVeryLong(DCM_ExtendedOffsetTable); CHK(a->putUint64Array(zero.data(), nframes)); CHK(d->insert(a));
       DcmOther64bitVeryLong* b = new DcmOther64bitVeryLong(DCM_ExtendedOffsetTableLengths); CHK(b->putUint64Array(zero.data(), nframes)); CHK(d->insert(b)); }
     // ---- write metadata part
-    CHK(ff.saveFile(out_path.c_str(), EXS_JPEG2000LosslessOnly, EET_ExplicitLength, EGL_withoutGL));
+    CHK(ff.saveFile(out_path.c_str(), m.htj2k ? (m.htj2k_rpcl ? EXS_HighThroughputJPEG2000withRPCLOptionsLosslessOnly : EXS_HighThroughputJPEG2000LosslessOnly) : EXS_JPEG2000LosslessOnly, EET_ExplicitLength, EGL_withoutGL));
     std::vector<char> head; { std::ifstream f(out_path, std::ios::binary); head.assign((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()); }
     auto find_hdr = [&](uint16_t grp, uint16_t el) -> long { unsigned char pat[8] = {(unsigned char)(grp & 255), (unsigned char)(grp >> 8), (unsigned char)(el & 255), (unsigned char)(el >> 8), 'O', 'V', 0, 0};
         auto it = std::search(head.begin(), head.end(), (char*)pat, (char*)pat + 8); return it == head.end() ? -1 : (long)(it - head.begin()) + 12; };       // offset of the value

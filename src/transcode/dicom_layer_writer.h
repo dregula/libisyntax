@@ -17,6 +17,8 @@ struct LayerMeta {
     std::string source_name, manufacturer, model, serial, software, acquisition_datetime, lossy_method;
     double source_ratio = 0, our_ratio = 0;                   // Lossy Image Compression Ratio: source (iSyntax, 0 = unknown) and this file's own
     std::string icc_path;                                     // sRGB profile for the optical path
+    bool htj2k_rpcl = false;                                  // with htj2k: RPCL progression, transfer syntax 1.2.840.10008.1.2.4.202
+    bool htj2k = false;                                       // transfer syntax 1.2.840.10008.1.2.4.201 (HTJ2K lossless) instead of .90
     bool resampled = false;                                   // layers 1.. are RESAMPLED
 };
 // spool: file holding, for every frame in order, the item (FFFE,E000) header + even-padded codestream; offsets/lengths per frame as defined for the Extended Offset Table

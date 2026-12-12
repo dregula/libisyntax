@@ -1,0 +1,226 @@
+diff --git a/src/core/codestream/ojph_codestream.cpp b/src/core/codestream/ojph_codestream.cpp
+index 8fc3cb5..d52e3ab 100644
+--- a/src/core/codestream/ojph_codestream.cpp
++++ b/src/core/codestream/ojph_codestream.cpp
+@@ -208,6 +208,12 @@ namespace ojph {
+     state->close();
+   }
+ 
++  ////////////////////////////////////////////////////////////////////////////
++  void codestream::push_subband_row(ui32 comp, ui32 res, ui32 band, const si32* row)
++  {
++    state->push_subband_row(comp, res, band, row);
++  }
++
+   ////////////////////////////////////////////////////////////////////////////
+   line_buf* codestream::exchange(line_buf* line, ui32& next_component)
+   {
+diff --git a/src/core/codestream/ojph_codestream_local.cpp b/src/core/codestream/ojph_codestream_local.cpp
+index 73c269d..b309b54 100644
+--- a/src/core/codestream/ojph_codestream_local.cpp
++++ b/src/core/codestream/ojph_codestream_local.cpp
+@@ -1137,6 +1137,14 @@ namespace ojph {
+         outfile->close();
+     }
+ 
++    //////////////////////////////////////////////////////////////////////////
++    void codestream::push_subband_row(ui32 comp, ui32 res, ui32 band, const si32* row)
++    {
++      if (num_tiles.area() != 1)
++        OJPH_ERROR(0x000500F4, "push_subband_row supports single-tile codestreams only");
++      tiles[0].push_band_row(comp, res, band, row);
++    }
++
+     //////////////////////////////////////////////////////////////////////////
+     line_buf* codestream::exchange(line_buf *line, ui32 &next_component)
+     {
+diff --git a/src/core/codestream/ojph_codestream_local.h b/src/core/codestream/ojph_codestream_local.h
+index 2776f60..a29e010 100644
+--- a/src/core/codestream/ojph_codestream_local.h
++++ b/src/core/codestream/ojph_codestream_local.h
+@@ -99,6 +99,7 @@ namespace ojph {
+       outfile_base* get_file() { return outfile; }
+ 
+       line_buf* exchange(line_buf* line, ui32& next_component);
++      void push_subband_row(ui32 comp, ui32 res, ui32 band, const si32* row);
+       void write_headers(outfile_base *file, const comment_exchange* comments,
+                          ui32 num_comments);
+       void enable_resilience();
+diff --git a/src/core/codestream/ojph_resolution.cpp b/src/core/codestream/ojph_resolution.cpp
+index 59a3dfb..c39771c 100644
+--- a/src/core/codestream/ojph_resolution.cpp
++++ b/src/core/codestream/ojph_resolution.cpp
+@@ -543,6 +543,27 @@ namespace ojph {
+       }
+     }
+ 
++    //////////////////////////////////////////////////////////////////////////
++    // Coefficient input (libisyntax patch): bypasses the forward DWT of push_line().
++    void resolution::push_band_row(ui32 band, const si32* row)
++    {
++      assert(reversible);
++      if (band > 3 || (res_num == 0 && band != 0) || (res_num != 0 && band == 0))
++        OJPH_ERROR(0x000500F1, "push_band_row: invalid band %d for resolution %d", band, res_num);
++      subband& b = bands[band];
++      if (!b.exists())
++        return;
++      line_buf* l = b.get_line();
++      ui32 w = (ui32)l->size;
++      // range guard: HT (like EBCOT) silently mis-codes magnitudes that need more than K_max bit-planes
++      si32 lim = (si32)((1u << b.get_Kmax()) - 1u);
++      for (ui32 i = 0; i < w; ++i)
++        if (row[i] > lim || row[i] < -lim)
++          OJPH_ERROR(0x000500F2, "push_band_row: coefficient %d exceeds the %d bit-planes of resolution %d band %d", row[i], (int)b.get_Kmax(), res_num, band);
++      memcpy(l->i32, row, (size_t)w * sizeof(si32));
++      b.push_line();
++    }
++
+     //////////////////////////////////////////////////////////////////////////
+     void resolution::push_line()
+     {
+diff --git a/src/core/codestream/ojph_resolution.h b/src/core/codestream/ojph_resolution.h
+index 6156455..b4a726b 100644
+--- a/src/core/codestream/ojph_resolution.h
++++ b/src/core/codestream/ojph_resolution.h
+@@ -78,6 +78,8 @@ namespace ojph {
+ 
+       line_buf* get_line();
+       void push_line();
++      // coefficient input (libisyntax patch): copy one row of already transformed coefficients into band b (0 = LL at resolution 0; 1,2,3 = HL,LH,HH) and push it to the code-blocks
++      void push_band_row(ui32 band, const si32* row);
+       line_buf* pull_line();
+       rect get_rect() { return res_rect; }
+       ui32 get_comp_num() { return comp_num; }
+diff --git a/src/core/codestream/ojph_subband.h b/src/core/codestream/ojph_subband.h
+index e1c291a..b37f835 100644
+--- a/src/core/codestream/ojph_subband.h
++++ b/src/core/codestream/ojph_subband.h
+@@ -91,6 +91,7 @@ namespace ojph {
+ 
+       void get_cb_indices(const size& num_precincts, precinct *precincts);
+       float get_delta() { return delta; }
++      ui32 get_Kmax() const { return K_max; }
+       bool exists() { return !empty; }
+ 
+       line_buf* pull_line();
+diff --git a/src/core/codestream/ojph_tile.cpp b/src/core/codestream/ojph_tile.cpp
+index c36b6d3..b8eb60c 100644
+--- a/src/core/codestream/ojph_tile.cpp
++++ b/src/core/codestream/ojph_tile.cpp
+@@ -43,6 +43,7 @@
+ #include "ojph_params.h"
+ #include "ojph_codestream_local.h"
+ #include "ojph_tile.h"
++#include "ojph_resolution.h"
+ #include "ojph_tile_comp.h"
+ 
+ #include "../transform/ojph_colour.h"
+@@ -308,6 +309,16 @@ namespace ojph {
+       next_tile_part = 0;
+     }
+ 
++    //////////////////////////////////////////////////////////////////////////
++    void tile::push_band_row(ui32 comp_num, ui32 res_num, ui32 band, const si32* row)
++    {
++      assert(comp_num < num_comps);
++      resolution* r = comps[comp_num].get_resolution(res_num);
++      if (r == NULL)
++        OJPH_ERROR(0x000500F3, "push_band_row: resolution %d does not exist", res_num);
++      r->push_band_row(band, row);
++    }
++
+     //////////////////////////////////////////////////////////////////////////
+     bool tile::push(line_buf *line, ui32 comp_num)
+     {
+diff --git a/src/core/codestream/ojph_tile.h b/src/core/codestream/ojph_tile.h
+index 0314361..cc6e684 100644
+--- a/src/core/codestream/ojph_tile.h
++++ b/src/core/codestream/ojph_tile.h
+@@ -66,6 +66,7 @@ namespace ojph {
+                           ui32 tile_idx, ui32& offset, ui32 &num_tileparts);
+ 
+       bool push(line_buf *line, ui32 comp_num);
++      void push_band_row(ui32 comp_num, ui32 res_num, ui32 band, const si32* row);
+       void prepare_for_flush();
+       void fill_tlm(param_tlm* tlm);
+       void flush(outfile_base *file);
+diff --git a/src/core/codestream/ojph_tile_comp.cpp b/src/core/codestream/ojph_tile_comp.cpp
+index a807769..04c08c8 100644
+--- a/src/core/codestream/ojph_tile_comp.cpp
++++ b/src/core/codestream/ojph_tile_comp.cpp
+@@ -94,6 +94,15 @@ namespace ojph {
+       return res->get_line();
+     }
+ 
++    //////////////////////////////////////////////////////////////////////////
++    resolution* tile_comp::get_resolution(ui32 r)
++    {
++      resolution* p = res;
++      for (ui32 k = num_decomps; k > r && p; --k)
++        p = p->next_resolution();
++      return p;
++    }
++
+     //////////////////////////////////////////////////////////////////////////
+     void tile_comp::push_line()
+     {
+diff --git a/src/core/codestream/ojph_tile_comp.h b/src/core/codestream/ojph_tile_comp.h
+index 62b8fba..fcfd9ea 100644
+--- a/src/core/codestream/ojph_tile_comp.h
++++ b/src/core/codestream/ojph_tile_comp.h
+@@ -74,6 +74,7 @@ namespace ojph {
+       tile* get_tile() { return parent_tile; }
+       line_buf* get_line();
+       void push_line();
++      resolution* get_resolution(ui32 r);  // r = 0 is the lowest resolution
+       line_buf* pull_line();
+ 
+       ui32 prepare_precincts();
+diff --git a/src/core/coding/ojph_block_encoder.cpp b/src/core/coding/ojph_block_encoder.cpp
+index f9c8d89..58379ee 100644
+--- a/src/core/coding/ojph_block_encoder.cpp
++++ b/src/core/coding/ojph_block_encoder.cpp
+@@ -41,6 +41,7 @@
+  */
+ 
+ #include <cassert>
++#include <mutex>
+ #include <cstring>
+ #include <cstdint>
+ #include <climits>
+@@ -255,15 +256,16 @@ namespace ojph {
+ 
+     /////////////////////////////////////////////////////////////////////////
+     static bool tables_initialized = false;
++    static std::once_flag tables_once;   // libisyntax patch: the unguarded lazy init raced when several threads created codestreams at once (a second thread's memset zeroed tables that others were reading -> malformed HT codeblocks)
+ 
+     /////////////////////////////////////////////////////////////////////////
+     bool initialize_block_encoder_tables() {
+-      if (!tables_initialized) {
++      std::call_once(tables_once, []() {
+         memset(vlc_tbl0, 0, 2048 * sizeof(ui16));
+         memset(vlc_tbl1, 0, 2048 * sizeof(ui16));
+         tables_initialized = vlc_init_tables();
+         tables_initialized = tables_initialized && uvlc_init_tables();
+-      }
++      });
+       return tables_initialized;
+     }
+ 
+diff --git a/src/core/openjph/ojph_codestream.h b/src/core/openjph/ojph_codestream.h
+index 772415d..3a88399 100644
+--- a/src/core/openjph/ojph_codestream.h
++++ b/src/core/openjph/ojph_codestream.h
+@@ -254,6 +254,12 @@ namespace ojph {
+ 
+     line_buf* exchange(line_buf* line, ui32& next_component);
+ 
++    /** @brief Coefficient input (libisyntax patch). Pushes one row of already transformed (reversible 5/3) coefficients of one subband
++     *         instead of using exchange(); the forward DWT, level shift and colour transform are bypassed. Single tile, reversible only.
++     *         comp: component; res: resolution (0 = lowest); band: 0 = LL (res 0 only), 1 = HL, 2 = LH, 3 = HH (res > 0). Rows of one band
++     *         must come top to bottom; different bands and components are independent. Call after write_headers(), then flush(). */
++    void push_subband_row(ui32 comp, ui32 res, ui32 band, const si32* row);
++
+     /**
+      * @brief This is the last call to a writing (encoding) codestream.
+      *        This will write encoded bitstream data to the file.  This
