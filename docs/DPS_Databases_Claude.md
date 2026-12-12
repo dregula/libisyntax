@@ -7,7 +7,7 @@ All counts below were read with the read-only login (`SELECT` only) on the owner
 ## 1. Rules of engagement (owner decisions) **[verified: stated by the owner]**
 
 - **Never read or use `DpsMaster.master.Staff`** (it holds real names), nor the staff-related views and tables derived from it, in any operation; also leave alone the DPSCentral identity/credential tables (`Identity`, `IdentityRole`, `IdentityMapping`, `LoginHistory`, `PasswordHistory`, `Session`, `TokenCache`, `UserDocument`). The foreign keys that point at Staff (`StaffRole`, `StudyAccessor`, `StudyReader`, column `staff_guid`) may be listed, nothing more.
-- **Read only the top level of `../DpsBulk` and `../DpsBlk`** unless the owner names a file or folder. (One exception was granted by name: `DpsBulk/5/fff48199-...isyntax`, to compare with a stray `.tis`.)
+- **Read only the top level of `../DpsBulk` and `../DpsBlk`** unless the owner names a file or folder. Exceptions granted so far: by name, `DpsBulk/5/fff48199-...isyntax` (to compare with a stray `.tis`); and **one task on 2026-12-12: a recursive walk of `../DpsBulk` recording file names, sizes and mtimes only, no file opened** (done, section 5). That walk is not a standing permission: the rule is top level only again, and nothing below the top level of `DpsBlk` has been listed.
 - **DpsMaster and DPSCentral are read-only for us.** All our own records go to the separate `DpsFiles` database (section 6).
 - The other databases on the instance (`DPS_Human_Histology_transcode`, `DpsPatientsDatabase`) are not accessible to our login and were not touched.
 
@@ -64,7 +64,20 @@ The PIMS server's operational database: 24 tables, 20 foreign keys, no views or 
 
 Slide-to-study and study-to-patient links agree in both databases; the recycle-bin, archived and deleting flags differ in 0 of 12,670 slides. **Central has 4 more slides, studies and patients than Master**: the 4 studies have no accession number, state `NoIdentificationException`, one slide each, and are in the recycle bin. **[hypothesis]** failed registrations that Master's export left out.
 
-## 5. File system versus the databases (top levels only) **[verified]**
+## 5. File system versus the databases **[verified]**
+
+### 5a. Full tree of `../DpsBulk` (scan 4, 2026-12-12; names, sizes and mtimes only, no file opened)
+
+Job `tools/dps_files/run_full_bulk_scan.sh` (walk 1.5 min including the load; 0 unreadable entries), correlated with DpsMaster by `bulk_filename` and size (`summarize_full_scan.sql`, one `FileFact` `bulk_db_check` per entry):
+
+- **12,705 entries: 12,674 files and 31 folders, all folders directly under the root (the tree is two levels deep).** Files: 12,673 `.isyntax` (**18.794 TB**) and one `.tis`. 401 files at the top level, 12,273 in the 31 numbered folders (316 to 478 files each, except folder `51` with 137).
+- **12,669 `.isyntax` files agree with DpsMaster in name and size** (the size equals `bulk_length_bytes` in every one: 0 size differences). The filename and the file size are the only links between a file and the databases (the header holds no SOP Instance UID in the three headers examined; the all-400 check was not completed).
+- **Not in DpsMaster:** 4 `.isyntax` in folder `51` (`f1e83b66-...`, `4fc651e7-...`, `1601c80c-...`, `2d0f477d-...`; no `slide_guid`) and the stray `.tis` (`fff48199-...tis`, top level; same GUID as an `.isyntax` in folder `5`, see [Ancillary_Images_Claude.md](Ancillary_Images_Claude.md)). Folder `51` is the last and smallest, 137 files, 4 of them unregistered **[hypothesis: files copied after the database export]**.
+- **In DpsMaster but on disk nowhere in the tree:** exactly 1, `febac29d-...isyntax` (`slide_guid` 2F03164A-..., 555,818,444 bytes, scanned 2017-02-02). So it is not in a numbered folder either; it is missing from the Box copy **[open: where is the file?]**. 12,670 database slides = 12,669 found + 1 missing.
+- **The 38,010 `.blk` rows** that DpsMaster also files under `FSM1\Bulk\` are not in this tree (they are in `DpsBlk`); they are recorded as `not_expected_in_bulk_tree`, not as missing. (The first run of the summary labelled them `db_only`; corrected in DpsFiles and in the SQL.) Every `bulk_filename` under `FSM1\Bulk\` is either `.isyntax` or `.blk`.
+- Counts 12,673 on disk = 12,669 matched + 4 unregistered; 12,670 in database = 12,669 + 1 missing.
+
+### 5b. Top levels of both trees (scans 1 and 2)
 
 - **`../DpsBulk` top level:** 400 `.isyntax` (all GUID names), 31 numbered folders, one stray `.tis`. All 400 names are in `SlideImage` and **all 400 sizes equal `bulk_length_bytes`**. One database slide directly under `Bulk` has no file there (`febac29d-...isyntax`, 555,818,444 bytes, scanned 2017-02-02; not flagged recycle/archived/deleting): it may be in a numbered folder or missing from Box **[open]**.
 - **`../DpsBlk` top level** (a symlink to `/srv/box_view/Blk/`): 1,603 `.blk`, 32 numbered folders and one `.png`. 1,201 `.blk` match the database by GUID file name and size (401 LABEL, 400 MACRO, 400 THUMB), 0 database top-level `.blk` rows are missing on disk; 402 `.blk` are not in the database (401 XML-type metadata files and one stray copy, see [Ancillary_Images_Claude.md](Ancillary_Images_Claude.md)).
@@ -85,14 +98,15 @@ Created with `tools/dps_files/create_DpsFiles.sql` (idempotent; run once as sysa
 
 - **Row id** is DpsMaster's GUIDs (`slide_guid` for slides), not integer row numbers (DpsMaster has none). A cross-database foreign key cannot be enforced; the link is by convention.
 - **Permissions:** `dps_files_rw` reads and writes `DpsFiles` and can only read DpsMaster, with `DENY SELECT` on `master.Staff`; `dbhub_readonly` can read `DpsFiles`.
-- **Scans recorded:** scan 1 = top level of DpsBulk (432 entries: 401 files, 31 folders; 400 `.isyntax` resolved to a `slide_guid`); scan 2 = top level of DpsBlk (1,636 entries: 1,604 files, 32 folders; 1,201 known to DpsMaster, 403 unknown = 401 XML + 2 stray). Loaded from SQL generated by `tools/dps_files/make_load_sql.py` (stat only, no content; `--root-label Blk` for the second scan).
+- **Scans recorded:** scan 4 = full recursive walk of DpsBulk (see 5a; `max_depth` NULL; 12,705 entries; facts `bulk_db_check` for 12,669 ok + 38,010 not_expected_in_bulk_tree + 4 + 1 `.tis` not_in_db + 1 db_only; loaded by `tools/dps_files/full_bulk_scan.py`, summarised by `summarize_full_scan.sql`). Scan 3 was consumed by a rolled-back write test (no row). Scan 1 = top level of DpsBulk (432 entries: 401 files, 31 folders; 400 `.isyntax` resolved to a `slide_guid`); scan 2 = top level of DpsBlk (1,636 entries: 1,604 files, 32 folders; 1,201 known to DpsMaster, 403 unknown = 401 XML + 2 stray). Loaded from SQL generated by `tools/dps_files/make_load_sql.py` (stat only, no content; `--root-label Blk` for the second scan).
 - **Facts recorded (scan 1, 400 files unless noted):** `embedded_label_format`, `embedded_macro_format`, `embedded_thumb_format`, `blk_{label,macro,thumb}_vs_embedded`, `header_image_types`, `xml_header_bytes`, `companion_xml_blk`; for 5 files also `header_blocks`, `icc_*`, `colour_*`, `thumb_vs_camera`. Scan 2: `companion_isyntax` and `xml_blk_match_method` for the 401 XML files. `IgnoredFile`: the stray `...C.blk` and `...C.png` in DpsBlk and the stray `.tis` in DpsBulk.
 - **Querying a scan:** `SELECT * FROM DpsFiles.scan.fn_CompareToDpsMaster(1)`; join to any DpsMaster table through `slide_guid`.
 
 ## 7. Open items
 
-- Scan the numbered subfolders of both trees (needs the owner's go-ahead; about 12,000 stat calls on Box).
-- Find `febac29d-...isyntax` (a database top-level slide not at the top level of `Bulk`).
+- Scan the numbered subfolders of `DpsBlk` (needs the owner's go-ahead). The `DpsBulk` tree was scanned for names and sizes on 2026-12-12 (5a); its iSyntax headers below the top level have not been read.
+- Find `febac29d-...isyntax`: it is in DpsMaster but in no folder of `DpsBulk` (5a); ask who exported the Box copy.
+- Decide what to do with the 4 unregistered `.isyntax` in folder `51`.
 - Search `SharedDocument.value` for the XML-type GUIDs if it matters.
 - The meaning of the four extra Central slides/studies **[hypothesis]** above.
 - Tools in `tools/dps_files/` are described in [tools/dps_files/README.txt](../tools/dps_files/README.txt).

@@ -19,3 +19,7 @@
 # MAP.tsv (tab separated: isyntax_name, role LABEL|MACRO|THUMB, blk_rel_path, db_rows, db_cols, db_bytes) is exported from
 # DpsFiles.scan.FileObservation (scan 1) joined with DpsMaster.master.SlideImage on slide_guid.
 # Environment variables used by run_ancillary_batches.sh: DBHUB_TOML (dbhub.toml with the dps_files source), DPS_WORKDIR (TSV/SQL work folder).
+# Full-tree walk of DpsBulk (ONE-OFF, owner-authorised 2026-12-12; names, sizes, mtimes only, no file opened):
+#   run_full_bulk_scan.sh                      nohup driver (needs DBHUB_TOML; run outside the Claude sandbox); resumable
+#   full_bulk_scan.py ROOT WORK [--git-commit] recursive stat walk -> scan.ScanRun (max_depth NULL) + FileObservation
+#   summarize_full_scan.sql                    correlate with DpsMaster by bulk_filename + size; writes FileFact 'bulk_db_check'

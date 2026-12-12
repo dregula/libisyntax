@@ -79,7 +79,7 @@ Reading: if the blk were the scanner's original pre-compression image, the diffe
 
 Standing owner rules that still apply: label and macro images are skipped by the pipeline until the owner says otherwise (CLAUDE.md, Strip_Window_Cpp_Implementation); label images may show identifying text, which is a de-identification question.
 
-**Open:** ICC checked on 5 files only (not all 400); thumbnail derivation not pixel-tested against the WSI; the 903a38c1 slide's MACRO/THUMB blk (subfolder) not compared; the numbered subfolders of both trees not scanned.
+**Open:** ICC checked on 5 files only (not all 400); thumbnail derivation not pixel-tested against the WSI; the 903a38c1 slide's MACRO/THUMB blk (subfolder) not compared; the numbered subfolders of `DpsBlk` not scanned (those of `DpsBulk` were walked for names and sizes only, 2026-12-12).
 
 ## 10. Tools (all read-only on Box, new files under `tools/dps_files/`; see its README.txt)
 
