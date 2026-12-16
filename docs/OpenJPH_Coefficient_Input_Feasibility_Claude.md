@@ -2,7 +2,7 @@
 
 Written for the project owner. Tags: **[verified in code]** (read in OpenJPH 0.26.0, `ext/openjph-0.26.0`, git-ignored clone of tag 0.26.0), **[hypothesis]** (reasoned, not built). Context: the production route feeds int32 coefficients to a patched OpenJPEG ([Pipeline_Plan_v2_Claude.md](Pipeline_Plan_v2_Claude.md), `patches/openjpeg-2.5.4-coefficient-input.patch`); the HTJ2K estimate is in [HTJ2K_Lossless_Estimate_Claude.md](HTJ2K_Lossless_Estimate_Claude.md). The public API has no coefficient entry point; this file asks whether a small patch could add one.
 
-**STATUS 2026-12-12: SUSPENDED by the owner.** MicroDICOM, QuPath and SlideScape cannot open our HTJ2K DICOM (`.202`, RPCL, made with the patch below; a round trip through OpenJPEG decodes it exactly). A separate project will patch QuPath. No HTJ2K analysis or profiling until the owner resumes it; the patch test plan below was not run (the batch stages are disabled).
+**STATUS 2026-12-16: RESUMED and DONE.** The patch was written and built (`patches/openjph-0.26.0-coefficient-input.patch`, `tools/transcode_tests/build_patched_openjph.sh`), the test plan was run (byte identity with the OpenJPH pixel route on all unclipped sampled frames, OpenJPEG decodes everything, timings), and a thread-safety bug of OpenJPH itself (lazy HT table initialisation) was fixed in the same patch. Results: [Tier1_Tuning_and_HTJ2K_Profiling_Claude.md](Tier1_Tuning_and_HTJ2K_Profiling_Claude.md). The owner reports a patched QuPath that reads the output. (Earlier status below.) **STATUS 2026-12-12: SUSPENDED by the owner.** MicroDICOM, QuPath and SlideScape cannot open our HTJ2K DICOM (`.202`, RPCL, made with the patch below; a round trip through OpenJPEG decodes it exactly). A separate project will patch QuPath. No HTJ2K analysis or profiling until the owner resumes it; the patch test plan below was not run (the batch stages are disabled).
 
 ## Verdict: yes, a small patch looks feasible (about 60 to 100 added lines, no changes to the block coder)
 
@@ -17,7 +17,7 @@ Encode path in `src/core/codestream/`:
 
 **The DWT is entirely in step 2; everything downstream of `subband::push_line()` knows nothing about it.** So coefficient input is "fill the band's `lines` buffer and call `push_line()`", skipping steps 1 and 2.
 
-## Proposed patch (design, not written)
+## Patch (design as written; implemented 2026-12-12, see the status line above)
 
 - Add accessors: `tile_comp::get_resolution(r)` (the chain `res` -> `next_resolution()` already exists), `resolution::get_band(i)` (`bands` is private), and a `tile::push_band_line(comp, res, band, const si32* src)` that does `memcpy` into `band.get_line()->i32` and `band.push_line()`.
 - Public call, for example `codestream::push_subband_line(comp, res, band, const si32* row)`, plus a `codestream::set_coefficient_input(true)` flag. Rows of one band must arrive top to bottom; **different bands and components are independent and may be fed one band at a time** (each band keeps its own `cur_line` and codeblock-row state; encoded blocks wait in the elastic buffer). **[hypothesis]**: no hidden ordering between bands; to be confirmed by the byte-identity test below.
@@ -33,7 +33,7 @@ Encode path in `src/core/codestream/`:
 5. **Licence/maintenance**: BSD-2, a patched copy in `ext/` like OpenJPEG; upstream may accept a generic "push subband line" API.
 6. **Compatibility of HTJ2K itself** (viewers) is unchanged by this and still unverified.
 
-## Test plan once written
+## Test plan (run 2026-12-12 to 16)
 
 1. Byte identity: for pixel frames, OpenJPH normal encode == OpenJPH coefficient-input encode of the forward-transformed coefficients (take the coefficients from the production `--dump` frames; the pixel input is the stock decode, as in `tools/transcode_tests/htj2k_compare.cpp`). This also proves the band order and Mallat-layout mapping (band `(res, HL/LH/HH)` from our `unmallat`).
 2. Round trip: OpenJPH and OpenJPEG decode == pixels.

@@ -39,6 +39,8 @@ gprof on `1.isyntax` (tissue-rich, 1 thread): `opj_t1_cblk_encode_processor` 46 
 | HTJ2K (DICOM HTJ2K Lossless transfer syntax) instead of J2K lossless | Tier-1 | block coder 3 to 10 x cheaper, but changes the agreed transfer syntax (`.90`) and viewer support is unverified; not part of the plan |
 | Keep all cores busy: overlap the copy to the output disk, run two files at once, or several processes per instance | scheduling, no SIMD | **up to 1.3 x (78 % to 100 % inside the transcoder) and up to 1.6 x overall (61 % to 100 %)**; the cheapest gain |
 
+**Measured 2026-12-12 to 12-16 ([Tier1_Tuning_and_HTJ2K_Profiling_Claude.md](Tier1_Tuning_and_HTJ2K_Profiling_Claude.md)):** Tier-1 tuning with OpenJPEG gave nothing worthwhile (BYPASS: Tier-1 0.93 x for +5 % bytes; 128x32 blocks: no change); HTJ2K gave Tier-1 0.31 x, total CPU 0.66 x, wall 0.77 x, +11 % bytes; skipping omission with HTJ2K: another 0.94 x CPU for +12 % bytes (not recommended). The omission pixel test (21 % of base CPU, 34 % of HTJ2K CPU) is now the largest single target.
+
 Combined realistic x86 gain (AVX2 kernels 1.25 x, scheduling 1.3 x, Tier-1 tuning 1.1 x): about **1.8 x**, i.e. from 1.5 to about 0.8 core-seconds per MB equivalent.
 
 ## 4. AWS recommendation and cost per slide **[hypothesis]**

@@ -16,7 +16,7 @@
 
 - **I/O shape:** read only the chunks a strip needs (`readahead`/`io_uring`), skip the 8-neighbour loads that exist for the IDWT. Changes I/O volume and latency, not decode speed; a thin C++ layer over the existing decoder would do.
 - **Decode-only jobs:** if a job ever only dumped coefficients, the front-end would be the whole cost. The transcoder does not do that.
-- **Bigger lever outside the front-end:** Tier-1 (OpenJPEG EBCOT) is about 99 % of CPU time. HTJ2K lossless (DICOM transfer syntaxes 1.2.840.10008.1.2.4.201 / .202) typically makes block coding several times faster. Cost: viewer and validator compatibility (SlideScape, OmniHisto) must be checked. **Hypothesis, not measured here.**
+- **Bigger lever outside the front-end:** Tier-1 (OpenJPEG EBCOT) is about 99 % of CPU time. HTJ2K lossless (DICOM transfer syntaxes 1.2.840.10008.1.2.4.201 / .202) typically makes block coding several times faster. Cost: viewer and validator compatibility (SlideScape, OmniHisto) must be checked. **Hypothesis here; measured later: Tier-1 is 61 % of CPU (not 99 %) and HTJ2K cuts total CPU to 0.66 x, see [Tier1_Tuning_and_HTJ2K_Profiling_Claude.md](Tier1_Tuning_and_HTJ2K_Profiling_Claude.md).**
 
 ## Open follow-up (optional)
 

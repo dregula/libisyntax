@@ -69,7 +69,7 @@ Stock OpenJPEG Tier-1 is the code the patched coefficient-input encoder runs (Pi
 | 2 | 525 | 53 654 | 9.40 ms | about 7.5 |
 | 3 to 5 | 197 | 41 to 50 KB | 7 to 8 ms | about 7.2 to 7.5 |
 
-**[verified]** Whole six-layer pyramid of `1.isyntax` (11 039 frames, 204.4 MB coded): about 34 core-seconds for Tier-1 + Tier-2, about 3.1 ms per frame; the exact (coefficient-input) route avoids about 18 % of the stock encode time. **[hypothesis]** Scaling by coded size (pyramid about 2.3 times the iSyntax file) gives about 8 core-minutes for a 1.4 GB file, about 30 to 40 s on 16 cores; Tier-1 is therefore not the bottleneck of a C++ pipeline, and I/O and Hulsken decoding are more likely to dominate. The fits for layers 3 to 5 rest on 12 to 26 frames each. The C Hulsken decode speed is **[open]**.
+**[verified]** Whole six-layer pyramid of `1.isyntax` (11 039 frames, 204.4 MB coded): about 34 core-seconds for Tier-1 + Tier-2, about 3.1 ms per frame; the exact (coefficient-input) route avoids about 18 % of the stock encode time. **[hypothesis]** Scaling by coded size (pyramid about 2.3 times the iSyntax file) gives about 8 core-minutes for a 1.4 GB file, about 30 to 40 s on 16 cores; **Superseded 2026-12-16: measured over 14 files, Tier-1 is 61 % of thread-time and the omission pixel test 21 % ([Tier1_Tuning_and_HTJ2K_Profiling_Claude.md](Tier1_Tuning_and_HTJ2K_Profiling_Claude.md)).** Tier-1 is therefore not the bottleneck of a C++ pipeline, and I/O and Hulsken decoding are more likely to dominate. The fits for layers 3 to 5 rest on 12 to 26 frames each. The C Hulsken decode speed is **[open]**.
 
 ## 5. Related code added in this branch
 
